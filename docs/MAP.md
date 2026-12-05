@@ -180,6 +180,7 @@ These files are pure helpers. They save nothing and they render nothing.
 | `autoLock.ts` | The idle and hidden-tab rules for the vault lock (B8 #4). |
 | `composerTokens.ts` | Parse `@` and `/` in the composer and add a file to the prompt (CX-04). |
 | `dashboard.ts` | The pure parts of the Home dashboard: the recent chats, the arena runs and the week cost (CO-02, UX-01). |
+| `keyModel.ts` | The one 3D key model. The hero plate and the vault scene build the same key (BR-02). |
 | `marketplace.ts` | The published tool to a definition and the install check (PR-01, MC-05). |
 | `streak.ts` | The local streak record and the run (Phase 6, PR-05). |
 | `deltaBuffer.ts` | Join the stream deltas into one render for each frame (PV-08). |

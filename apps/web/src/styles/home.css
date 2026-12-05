@@ -102,9 +102,11 @@
 .hp-hero-inner {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  /* A wider column for the object also gives the plate more room. */
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: clamp(20px, 4vw, 56px);
   align-items: center;
+  padding-inline: clamp(18px, 3vw, 48px);
 }
 
 .hp-hero-copy {
@@ -141,7 +143,7 @@
 
 .hp-display {
   margin: clamp(16px, 3vh, 28px) 0 0;
-  font-size: clamp(2.9rem, 8.2vw, 7.8rem);
+  font-size: clamp(2.8rem, 7.4vw, 7.1rem);
   line-height: 0.88;
   letter-spacing: -0.055em;
   font-weight: 800;
@@ -212,14 +214,32 @@
 .hp-hero-object {
   position: relative;
   justify-self: end;
+  /* The plate starts at the top of the hero, level with the kicker. */
+  align-self: start;
   width: 100%;
-  max-width: 620px;
-  aspect-ratio: 1 / 1;
+  max-width: 760px;
+  /* A sheet, not a wide strip. The tape and the legend need the height, and
+     the tall frame fills the right side of the hero. */
+  aspect-ratio: 4 / 3;
+}
+
+/* A soft pool of brand light behind the key. It fills the plate with light
+   instead of more objects. */
+.hp-hero-object::after {
+  content: "";
+  position: absolute;
+  inset: 10% 4%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 58% at 44% 48%, color-mix(in srgb, var(--amber) 11%, transparent), transparent 70%),
+    radial-gradient(46% 46% at 64% 64%, color-mix(in srgb, var(--cyan) 9%, transparent), transparent 72%);
 }
 
 .hp-object {
   position: absolute;
   inset: 0;
+  z-index: 1;
 }
 
 /* A browser without WebGL shows a flat ring in the brand colours. */
@@ -234,42 +254,255 @@
     radial-gradient(circle, transparent 38%, var(--cyan-soft) 39%, transparent 48%);
 }
 
-.hp-object-label {
+/* A header row names the plate. It sits inside the frame, like a title block. */
+.hp-object-head {
   position: absolute;
+  top: 3.2%;
+  left: 3.4%;
+  right: 3.4%;
   z-index: 2;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 12px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: 10px;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
   color: var(--muted);
   pointer-events: none;
 }
 
-.hp-object-label span {
+.hp-object-head-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+}
+
+.hp-object-head-key > span {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-}
-
-.hp-object-label--amber {
-  top: 5%;
-  left: 0;
-}
-
-.hp-object-label--amber span {
   background: var(--amber);
+  box-shadow: 0 0 0 4px var(--amber-soft);
 }
 
-.hp-object-label--cyan {
-  right: 2%;
+.hp-object-head-state {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+/* Two rules split the plate into a header, the object and the facts. */
+.hp-object-rule {
+  position: absolute;
+  left: 3.4%;
+  right: 3.4%;
+  height: 1px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.7;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 10%, var(--line-strong) 90%, transparent);
+}
+
+.hp-object-rule--top {
+  top: 10.5%;
+}
+
+.hp-object-rule--bottom {
   bottom: 11%;
 }
 
-.hp-object-label--cyan span {
+/* The tape holds the measurements of the object. It is the caption of the plate. */
+.hp-object-tape {
+  position: absolute;
+  left: 3.4%;
+  right: 3.4%;
+  top: 12.4%;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.hp-object-tape span {
+  opacity: 0.85;
+}
+
+/* A small scale on the left edge measures the field. */
+.hp-object-scale {
+  position: absolute;
+  top: 15%;
+  bottom: 18%;
+  left: 0.9%;
+  z-index: 2;
+  width: 6px;
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-linear-gradient(180deg, var(--line-strong) 0 1px, transparent 1px 9px);
+  mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+}
+
+/* Two dashed axes cross the plate behind the key. They read as a drawing. */
+.hp-object-axis {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.3;
+}
+
+.hp-object-axis--x {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--line-strong) 0 3px, transparent 3px 11px);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 92%, transparent);
+}
+
+.hp-object-axis--y {
+  top: 11%;
+  bottom: 15.5%;
+  left: 55%;
+  width: 1px;
+  background: repeating-linear-gradient(180deg, var(--line-strong) 0 3px, transparent 3px 11px);
+  mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+/* A hairline frame and four corner ticks bound the plate. The frame tells the
+   eye where the empty field ends, so the space reads as a sheet, not a hole. */
+.hp-object-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid var(--line);
+  opacity: 0.9;
+}
+
+.hp-object-frame > span {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 0 solid var(--line-strong);
+}
+
+.hp-object-frame > span:nth-child(1) {
+  top: -1px;
+  left: -1px;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.hp-object-frame > span:nth-child(2) {
+  top: -1px;
+  right: -1px;
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+
+.hp-object-frame > span:nth-child(3) {
+  bottom: -1px;
+  left: -1px;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+
+.hp-object-frame > span:nth-child(4) {
+  bottom: -1px;
+  right: -1px;
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+}
+
+/* One key opens three routes. The legend sits in the foot of the plate, so the
+   long key keeps the clear field above it. */
+.hp-object-legend {
+  position: absolute;
+  left: 3.4%;
+  right: 3.4%;
+  bottom: 14%;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.hp-object-legend li {
+  display: grid;
+  grid-template-columns: 5px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 7px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.hp-object-legend-dot {
+  grid-row: 1 / span 2;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan-soft);
+}
+
+.hp-object-legend-name {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hp-object-legend-model {
+  grid-column: 2;
+  overflow: hidden;
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The three facts that every answer keeps, in one small line. */
+.hp-object-spec {
+  position: absolute;
+  bottom: 3.4%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  translate: -50% 0;
+  pointer-events: none;
+  opacity: 0.85;
+  font-size: 9.5px;
+}
+
+.hp-object-spec span + span {
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
 }
 
 .hp-scroll {
@@ -292,6 +525,31 @@
   width: 1px;
   height: 54px;
   background: linear-gradient(180deg, var(--line-strong), transparent);
+}
+
+/* Two actions that appear after the visitor scrolls past the hero. */
+.hp-scroll-actions {
+  position: fixed;
+  right: clamp(16px, 3vw, 40px);
+  bottom: clamp(16px, 3vw, 32px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 50px -28px rgba(0, 0, 0, 0.7);
+}
+
+@media (max-width: 640px) {
+  .hp-scroll-actions {
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+  }
 }
 
 /* The provenance strip. It shows the three facts that every answer keeps. */
@@ -983,7 +1241,7 @@
 
   .hp-hero-object {
     justify-self: center;
-    max-width: 420px;
+    max-width: 400px;
     margin-top: 8px;
   }
 
@@ -1060,7 +1318,30 @@
   }
 
   .hp-hero-object {
-    max-width: 320px;
+    max-width: 300px;
+  }
+
+  .hp-object-legend-model {
+    display: none;
+  }
+
+  .hp-object-scale {
+    display: none;
+  }
+
+  .hp-object-head {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+
+  .hp-object-spec {
+    gap: 7px;
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+
+  .hp-object-spec span + span {
+    padding-left: 7px;
   }
 
   .hp-prov {

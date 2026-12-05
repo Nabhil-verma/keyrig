@@ -21,6 +21,7 @@ const Workspace = lazy(() => import("./WorkspaceScreen"));
 import { Link, useRoute, type Route } from "./router";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
 import { EASE_OUT } from "../lib/motion";
+import { ScrollActions } from "../components/ScrollActions";
 import { useSettings } from "../stores/settings";
 
 function ScrollProgress() {
@@ -96,6 +97,7 @@ export function Site() {
   return (
     <MotionConfig reducedMotion={settings.motion === "reduced" ? "always" : "user"}>
       <ScrollProgress />
+      {route === "/" ? <ScrollActions /> : null}
       {workspaceReady ? (
         <div hidden={!onWorkspace}>
           <Suspense fallback={null}>

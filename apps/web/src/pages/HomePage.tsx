@@ -170,13 +170,55 @@ function Hero() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1.2, delay: 0.2, ease: EASE_OUT }}
         >
-          <span className="hp-object-label hp-object-label--amber">
-            <span /> Key
+          <span className="hp-object-frame" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
           </span>
-          <span className="hp-object-label hp-object-label--cyan">
-            <span /> Link
-          </span>
+
+          {/* Two dashed axes and a scale turn the plate into a drawing. */}
+          <span className="hp-object-axis hp-object-axis--x" aria-hidden="true" />
+          <span className="hp-object-axis hp-object-axis--y" aria-hidden="true" />
+          <span className="hp-object-scale" aria-hidden="true" />
+
+          <div className="hp-object-head" aria-hidden="true">
+            <span className="hp-object-head-key">
+              <span /> Key · object 01
+            </span>
+            <span className="hp-object-head-state">WebGL · live</span>
+          </div>
+
+          <span className="hp-object-rule hp-object-rule--top" aria-hidden="true" />
+
           <KeyRigObject />
+
+          {/* The measurements of the object, in one quiet tape. */}
+          <p className="hp-object-tape" aria-hidden="true">
+            <span>Bow 0.50</span>
+            <span>Shaft capsule</span>
+            <span>Bit 02</span>
+            <span>Chain 03</span>
+          </p>
+
+          {/* One key opens three routes. The legend names each node. */}
+          <ul className="hp-object-legend" aria-hidden="true">
+            {EXAMPLES.map((example) => (
+              <li key={example.provider}>
+                <span className="hp-object-legend-dot" />
+                <span className="hp-object-legend-name">{example.provider}</span>
+                <span className="hp-object-legend-model">{example.model}</span>
+              </li>
+            ))}
+          </ul>
+
+          <span className="hp-object-rule hp-object-rule--bottom" aria-hidden="true" />
+
+          <p className="hp-object-spec mono" aria-hidden="true">
+            <span>AES-GCM</span>
+            <span>PBKDF2 600k</span>
+            <span>0 servers</span>
+          </p>
         </motion.div>
       </div>
 
