@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { shouldAnimateVaultScene, vaultScenePixelRatio } from "../lib/vaultScene";
-
-const AMBER = 0xf5b83d;
-const CYAN = 0x3dd6c6;
+import { buildKeyModel } from "../lib/keyModel";
 
 /**
  * Backlog #10: the first-run and vault-unlock scene.
@@ -44,102 +42,77 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         renderer.setPixelRatio(vaultScenePixelRatio(window.devicePixelRatio || 1));
         renderer.setSize(size.width, size.height, false);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.1;
+        // No tone map. The toon ramp draws flat bands, not a photo.
+        renderer.toneMapping = THREE.NoToneMapping;
         renderer.domElement.style.display = "block";
         renderer.domElement.style.width = "100%";
         renderer.domElement.style.height = "100%";
         mount.appendChild(renderer.domElement);
 
         const world = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(38, size.width / size.height, 0.1, 60);
-        camera.position.set(0, 0.15, 7.4);
+        const camera = new THREE.PerspectiveCamera(34, size.width / size.height, 0.1, 80);
+        camera.position.set(0, 0.1, 9);
         camera.lookAt(0, 0, 0);
 
         const geometries: import("three").BufferGeometry[] = [];
         const materials: import("three").Material[] = [];
-        const trackGeometry = <T extends import("three").BufferGeometry,>(geometry: T): T => {
+        const textures: import("three").Texture[] = [];
+        const trackGeometry = (geometry: import("three").BufferGeometry): import("three").BufferGeometry => {
           geometries.push(geometry);
           return geometry;
         };
-        const trackMaterial = <T extends import("three").Material,>(material: T): T => {
+        const trackMaterial = (material: import("three").Material): import("three").Material => {
           materials.push(material);
           return material;
         };
-
-        const amber = trackMaterial(
-          new THREE.MeshStandardMaterial({ color: AMBER, metalness: 0.6, roughness: 0.28 }),
-        );
-        const cyan = trackMaterial(
-          new THREE.MeshStandardMaterial({
-            color: CYAN,
-            emissive: new THREE.Color(CYAN),
-            emissiveIntensity: 0.55,
-            metalness: 0.2,
-            roughness: 0.4,
-          }),
-        );
+        const trackTexture = (texture: import("three").Texture): import("three").Texture => {
+          textures.push(texture);
+          return texture;
+        };
 
         const rig = new THREE.Group();
         world.add(rig);
 
-        // The key head, the hub and three links. Amber is the key, cyan the link.
-        const head = new THREE.Mesh(trackGeometry(new THREE.TorusGeometry(1.3, 0.18, 16, 48)), amber);
-        head.position.x = -1.55;
-        rig.add(head);
+        // The same key as the home plate. One model, one look.
+        const built = buildKeyModel(THREE, {
+          geometry: trackGeometry,
+          material: trackMaterial,
+          texture: trackTexture,
+        });
+        const key = built.group;
+        rig.add(key);
 
-        const hub = new THREE.Mesh(trackGeometry(new THREE.SphereGeometry(0.16, 16, 12)), cyan);
-        hub.position.x = -1.55;
-        rig.add(hub);
-
-        for (let index = 0; index < 3; index += 1) {
-          const angle = (index / 3) * Math.PI * 2;
-          const length = 1.3;
-          const link = new THREE.Mesh(trackGeometry(new THREE.CylinderGeometry(0.02, 0.02, length, 6)), cyan);
-          link.position.set(-1.55 + Math.cos(angle) * (length / 2), Math.sin(angle) * (length / 2), 0);
-          link.rotation.z = angle - Math.PI / 2;
-          rig.add(link);
-
-          const node = new THREE.Mesh(trackGeometry(new THREE.SphereGeometry(0.055, 10, 8)), cyan);
-          node.position.set(-1.55 + Math.cos(angle) * length, Math.sin(angle) * length, 0);
-          rig.add(node);
-        }
-
-        const shaft = new THREE.Mesh(trackGeometry(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 12)), amber);
-        shaft.rotation.z = Math.PI / 2;
-        shaft.position.x = 1;
-        rig.add(shaft);
-
-        const toothGeometry = trackGeometry(new THREE.BoxGeometry(0.16, 0.58, 0.16));
-        const toothA = new THREE.Mesh(toothGeometry, amber);
-        toothA.position.set(1.72, -0.38, 0);
-        rig.add(toothA);
-
-        const toothB = new THREE.Mesh(toothGeometry, amber);
-        toothB.scale.y = 0.74;
-        toothB.position.set(2.04, -0.3, 0);
-        rig.add(toothB);
-
-        // Centre the key on the camera target.
-        const box = new THREE.Box3().setFromObject(rig);
-        const centre = box.getCenter(new THREE.Vector3());
-        for (const child of rig.children) {
-          child.position.sub(centre);
-        }
+        // The key fills a share of the canvas, as it does on the home plate.
+        const fitScene = (next: { width: number; height: number }): void => {
+          const aspect = next.width / next.height;
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+          const half = Math.tan((camera.fov * Math.PI) / 360);
+          const visibleW = 2 * camera.position.z * half * aspect;
+          const visibleH = 2 * camera.position.z * half;
+          const fit = Math.min((visibleW * 0.86) / built.span.x, (visibleH * 0.66) / built.span.y);
+          key.scale.setScalar(fit);
+          key.position.set(-built.centre.x * fit, -built.centre.y * fit, -built.centre.z * fit);
+        };
+        fitScene(size);
 
         const orbit = new THREE.Mesh(
-          trackGeometry(new THREE.TorusGeometry(2.35, 0.006, 4, 96)),
-          trackMaterial(new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.24 })),
+          trackGeometry(new THREE.TorusGeometry(built.span.x * 0.34, 0.006, 4, 96)),
+          trackMaterial(new THREE.MeshBasicMaterial({ color: 0x5ce8d6, transparent: true, opacity: 0.24 })),
         );
         orbit.rotation.set(1.1, 0.2, 0.4);
         world.add(orbit);
 
-        world.add(new THREE.AmbientLight(0x8b93a1, 0.85));
-        const keyLight = new THREE.DirectionalLight(0xf2f4f8, 2.1);
-        keyLight.position.set(3.5, 5, 4);
+        // Flat light keeps the key graphic. Bright, glossy light makes it real.
+        world.add(new THREE.AmbientLight(0xbcc4d0, 0.55));
+        const keyLight = new THREE.DirectionalLight(0xfff4dc, 2.1);
+        keyLight.position.set(-2.2, 3.4, 3.4);
         world.add(keyLight);
+        const fillLight = new THREE.DirectionalLight(0x6fd8e6, 0.8);
+        fillLight.position.set(-3.4, -1.2, 2.2);
+        world.add(fillLight);
 
-        rig.rotation.set(-0.08, -0.42, 0.02);
+        rig.rotation.set(-0.04, -0.26, 0.02);
 
         let frame = 0;
         let running = false;
@@ -168,8 +141,8 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
             return;
           }
           const time = (performance.now() - startedAt) / 1000;
-          rig.rotation.y = -0.42 + Math.sin(time * 0.24) * 0.22;
-          rig.rotation.x = -0.08 + Math.cos(time * 0.18) * 0.04;
+          rig.rotation.y = -0.26 + Math.sin(time * 0.24) * 0.16;
+          rig.rotation.x = -0.04 + Math.cos(time * 0.18) * 0.04;
           rig.position.y = Math.sin(time * 0.6) * 0.04;
           orbit.rotation.z = 0.4 + time * 0.05;
           render();
@@ -242,8 +215,7 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         const onResize = (): void => {
           const next = measure();
           renderer.setSize(next.width, next.height, false);
-          camera.aspect = next.width / next.height;
-          camera.updateProjectionMatrix();
+          fitScene(next);
           if (!running) {
             render();
           }
@@ -262,6 +234,9 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
           }
           for (const material of materials) {
             material.dispose();
+          }
+          for (const texture of textures) {
+            texture.dispose();
           }
           renderer.dispose();
           renderer.domElement.remove();
