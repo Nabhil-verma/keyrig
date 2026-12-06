@@ -12,7 +12,11 @@
 // /api/backend/* is the optional backend for accounts, roles, the marketplace
 // and feature requests (D-07). It refuses every call without a database
 // binding, so local mode and the hosted model do not depend on it.
+//
+// /api/github/* relays the two GitHub device-flow calls. GitHub sends no CORS
+// headers on those endpoints, so the browser cannot read the answers (D-24).
 import { backendRoute } from "./backend.mjs";
+import { githubRelayRoute } from "./githubRelay.mjs";
 import {
   MAX_BODY_CHARS,
   bodyProblem,
@@ -295,6 +299,9 @@ export default {
       url.pathname === "/api/ai/v1/chat/completions"
     ) {
       return hostedRoute(request, env, url.pathname);
+    }
+    if (url.pathname === "/api/github" || url.pathname.startsWith("/api/github/")) {
+      return githubRelayRoute(request);
     }
     if (url.pathname === "/api/backend" || url.pathname.startsWith("/api/backend/")) {
       return backendRoute(request, env, url.pathname);

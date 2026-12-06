@@ -6,8 +6,8 @@ GitHub account are two extra links:
 - Google supplies a **recovery email** (Gmail only). It never signs in to keyrig.
 - GitHub supplies an account for a **commit**. It never signs in to keyrig.
 
-The password stays the only sign-in. The two links use a public client id and no client secret, so
-no keyrig server sits between the browser and Google or GitHub (D-04).
+The password stays the only sign-in. The two links use a public client id and no client secret. The
+GitHub device flow goes through the keyrig Worker, which forwards two calls and stores nothing (D-24).
 
 ## Set the client ids
 
@@ -32,6 +32,9 @@ You can also paste each id in **Profile → Connections**. A pasted id wins over
 keyrig shows the Google prompt. Google sends an ID token. keyrig checks the issuer, the audience,
 the expiry and the verified Gmail address. It stores the address only.
 
+The address stays on this device. The backend does not verify it. A publisher recovery-email gate is
+open work. See [plans/03-backend-trust-and-admin.md](plans/03-backend-trust-and-admin.md).
+
 A browser cannot check the token signature without the Google certificates. For that reason the
 token is **not** a sign-in factor. It only names the address. The password still opens the vault.
 
@@ -42,9 +45,9 @@ token is **not** a sign-in factor. It only names the address. The password still
 3. **Turn on "Enable Device Flow"** for the app. keyrig uses the device flow, so it needs no secret.
 4. Copy the client id. Put it in `VITE_GITHUB_CLIENT_ID` or in the profile.
 
-Then press **Connect GitHub**. keyrig shows a short code. Open `https://github.com/login/device`,
-type the code, and approve the request. keyrig receives a token and keeps it in the encrypted vault
-under the name `github`.
+Then press **Connect GitHub** on the hosted keyrig site. The app asks its Worker for a short code. The
+Worker forwards the call to GitHub. Open `https://github.com/login/device`, type the code, and approve
+the request. keyrig receives a token and keeps it in the encrypted vault under the name `github`.
 
 The token asks for the `repo` scope. It can read and write to **every** repository of the account.
 That is the risk of a GitHub connection. To reduce it, make a separate account for the agent.
@@ -66,8 +69,19 @@ the reason. The commit never runs.
 The token still exists on the GitHub side. To remove it there, open **Settings → Applications →
 Authorized OAuth Apps** and revoke the app.
 
-## What a browser needs from each service
+## The GitHub relay
 
-keyrig calls `github.com/login/device/code` and `github.com/login/oauth/access_token` from the
-browser. GitHub allows this with a client id. If a network or an extension blocks the request, keyrig
-shows a network error and the profile stays unchanged.
+GitHub sends no CORS headers on `github.com/login/device/code` and
+`github.com/login/oauth/access_token`. A browser cannot read their answers. The keyrig Worker holds two
+fixed relay routes:
+
+| Route | Forwards to |
+|---|---|
+| `/api/github/device/code` | `https://github.com/login/device/code` |
+| `/api/github/device/token` | `https://github.com/login/oauth/access_token` |
+
+The relay accepts only a POST, these two paths, four form fields and a body under 4,000 characters. A
+foreign `Origin` returns 403. It returns JSON, stores no token and writes no log.
+
+The connection works only on the hosted keyrig site, which runs the Worker. A local dev server has no
+relay. The app shows a clear error and the profile stays unchanged.

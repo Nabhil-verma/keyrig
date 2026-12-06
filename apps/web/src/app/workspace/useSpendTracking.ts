@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createUsageBus, type UsageEvent } from "@keyrig/core";
 import type { StorageLike } from "@keyrig/shared";
 import { recordActivity } from "../../lib/streak";
+import { addPoolUsage } from "../../stores/poolUsageStore";
 import {
   addSpend,
   readSpend,
@@ -31,6 +32,9 @@ export function useSpendTracking(storage: StorageLike) {
       setSessionPricingKnown((value) => value && event.pricingKnown);
       setTodayPricingKnown((value) => value && event.pricingKnown);
       recordActivity(storage);
+      if (event.poolId !== undefined) {
+        addPoolUsage(storage, event.poolId, event.costUsd, event.pricingKnown);
+      }
       setSpentToday(addSpend(storage, event.costUsd, utcDay(), event.pricingKnown));
       setSpendDays(readSpendHistory(storage));
       setUsage((current) => [...current, event].slice(-20));

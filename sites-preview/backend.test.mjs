@@ -10,6 +10,7 @@ import {
   findSecret,
   hashPassword,
   holdsKey,
+  isForeignOrigin,
   roleProblem,
   routeWithStore,
   statusProblem,
@@ -158,6 +159,64 @@ async function signedUp(store, username, password = "correct-horse") {
   const response = await route(post("/api/backend/account?mode=sign-up", { account: { username, password } }), store);
   return { response, cookie: cookieOf(response) };
 }
+
+describe("D-07 a mutation checks the origin", () => {
+  it("detects a foreign origin and ignores a safe method", () => {
+    const write = post("/api/backend/account?mode=sign-up", {}, undefined, { origin: "https://evil.test" });
+    const read = new Request("https://keyrig.test/api/backend/tools", {
+      headers: { origin: "https://evil.test" },
+    });
+
+    expect(isForeignOrigin(write)).toBe(true);
+    expect(isForeignOrigin(read)).toBe(false);
+  });
+
+  it("refuses a POST with a foreign origin and writes nothing", async () => {
+    const store = memoryStore();
+    const response = await route(
+      post(
+        "/api/backend/account?mode=sign-up",
+        { account: { username: "alice", password: "correct-horse" } },
+        undefined,
+        { origin: "https://evil.test" },
+      ),
+      store,
+    );
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("origin_forbidden");
+    expect(store.accounts.size).toBe(0);
+  });
+
+  it("allows a POST with the same origin", async () => {
+    const store = memoryStore();
+    const response = await route(
+      post(
+        "/api/backend/account?mode=sign-up",
+        { account: { username: "alice", password: "correct-horse" } },
+        undefined,
+        { origin: "https://keyrig.test" },
+      ),
+      store,
+    );
+
+    expect(response.status).toBe(200);
+    expect(store.accounts.size).toBe(1);
+  });
+
+  it("allows a POST with no origin for a non-browser client", async () => {
+    const store = memoryStore();
+    const response = await route(
+      post("/api/backend/account?mode=sign-up", {
+        account: { username: "alice", password: "correct-horse" },
+      }),
+      store,
+    );
+
+    expect(response.status).toBe(200);
+    expect(store.accounts.size).toBe(1);
+  });
+});
 
 describe("PR-01 no key reaches the backend", () => {
   it("refuses a body that carries a key-like string", () => {

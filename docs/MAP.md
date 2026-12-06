@@ -16,6 +16,7 @@ add a new file to the top of a `src` folder.
 | A saved browser record | `apps/web/src/stores/` |
 | A provider rule | `packages/providers/src/manifests/` |
 | The key vault | `packages/core/src/keys/vault.ts` |
+| The super key record and router helpers | `packages/core/src/keys/superKey.ts` |
 | The agent loop | `packages/core/src/agent/agent.ts` |
 
 ## The repository
@@ -31,7 +32,7 @@ keyrig code/
 │   ├── shared/                 Error contract, redaction and schema versions
 │   ├── providers/              Manifests, catalog, cost, errors and wire formats
 │   └── core/                   Key vault, accounts, roles, tools and chat
-├── docs/                       Architecture, this map, product rules and tests
+├── docs/                       Architecture, this map, the audit, the plans and the tests
 ├── e2e/                        The Playwright browser tests
 └── tools/                      The layer check and the two local test servers
 ```
@@ -97,7 +98,7 @@ The workspace screen keeps each large part of its layout in one file here.
 | File | What it does |
 |---|---|
 | `HomePage.tsx` | The landing page: the hero rig, the routing scene and the call to action. |
-| `ProvidersPage.tsx` | The six built-in providers and their abilities. |
+| `ProvidersPage.tsx` | The sixteen built-in providers and their abilities. |
 | `SecurityPage.tsx` | The product rules and the vault rules. |
 | `SettingsPage.tsx` | `/settings`: the page shell and the section list. |
 | `MarketplacePage.tsx` | `/marketplace`: the published tools, the publish form and the install warning (Phase 4). |
@@ -117,6 +118,7 @@ Each component shows one part of the workspace.
 | `ConnectionsPanel.tsx` | The Google recovery address and the GitHub device link. |
 | `ErrorCard.tsx` | The error card (ER-02) with one fix action. |
 | `KeyPanel.tsx` | The key vault panel: add, test, replace and export a key. |
+| `SuperKeysPanel.tsx` | The super key editor: members, order, permissions and limits. |
 | `ModelPicker.tsx` | The model list, the reload button and the custom name. |
 | `OutboundPanel.tsx` | The inspector: what leaves the device and the spend of the day. |
 | `ProfilePanel.tsx` | The profile: provider, model, key, base URL and budget. |
@@ -124,7 +126,7 @@ Each component shows one part of the workspace.
 | `SceneView.tsx` | The three.js renderer for a `KeyrigScene`. It loads on demand. |
 | `KeyRigObject.tsx` | The three.js key rig in the landing hero. It loads on demand. |
 | `VaultScene.tsx` | The three.js vault scene on the Home page. It loads on demand. |
-| `Shelf.tsx` | The setup drawer with the keys, the profile and the roles. |
+| `Shelf.tsx` | The setup drawer with the keys, the super keys, the profile and the roles. |
 | `BackendPanel.tsx` | The optional shared account: sign-up, sign-in, the role and the role list (D-07, Phase 3). |
 | `ToolStudio.tsx` | The local tool list, the form, the agent draft, the import and the test run. |
 | `ToolWarningDialog.tsx` | The required tool warning with the permission list and the confirm box. |
@@ -157,6 +159,7 @@ Each store saves one record in this browser. Each record has a schema version
 | `threads.ts` | The saved chats. |
 | `workspace.ts` | The files of the browser workspace, with the path guard (AS-02). |
 | `spendStore.ts` | The spend of the last 31 UTC days and the price state (CO-02, PR-03). |
+| `poolUsageStore.ts` | The daily cost and request count of each super key. |
 | `featureRequests.ts` | The local copy of the feature requests and the votes (D-07, Phase 5). |
 
 ### services/
@@ -167,7 +170,7 @@ These files talk to something outside the app. They hold no React code.
 |---|---|
 | `agentRun.ts` | One agent turn: send the request, read the tools, ask for approval, repeat. |
 | `mcp.ts` | The MCP client: list the tools and call one tool. |
-| `oauth.ts` | The Google ID token and the GitHub device flow. |
+| `oauth.ts` | The Google ID token and the relayed GitHub device flow. |
 | `backendClient.ts` | The optional backend: the four fields of D-07 and no key (PR-01, PR-05). |
 | `toolSandbox.ts` | The Web Worker for one tool call. It has no access to the vault (PR-01). |
 
@@ -231,7 +234,7 @@ package.
 | File | What it does |
 |---|---|
 | `manifests/manifest.ts` | The manifest types and the custom base URL check (KS-07). |
-| `manifests/builtins.ts` | The six built-in provider manifests (PV-02). |
+| `manifests/builtins.ts` | The sixteen built-in provider manifests (PV-02). |
 | `manifests/rules.ts` | The named rules that turn an intent into a wire plan (PV-03). |
 | `catalog/catalog.ts` | The model catalog reader and cache (PV-01). |
 | `catalog/cost.ts` | The price to the estimated cost (CO-01). |
@@ -252,10 +255,11 @@ package.
 | File | What it does |
 |---|---|
 | `keys/vault.ts` | The encrypted key vault: PBKDF2, AES-GCM, export and import (KS-01, KS-02). |
+| `keys/superKey.ts` | The super key config, the member order, the cooldown and the permission checks. |
 | `identity/accounts.ts` | The account records and the password rules on this device. |
 | `identity/identity.ts` | The Google identity and the recovery address rules. |
 | `identity/rbac.ts` | The permission keys, the roles and the role records. |
-| `chat/chat.ts` | `sendChat`: the chat orchestration, the budget check and the usage event. |
+| `chat/chat.ts` | `sendChat` and `sendPoolChat`: the chat orchestration, the budget check, the super key route and the usage event. |
 | `chat/models.ts` | Load the model list of a provider. |
 | `chat/usage.ts` | The usage bus (CO-04). |
 | `chat/budget.ts` | The budget limits and the warning ratio (CO-02). |
@@ -293,9 +297,10 @@ package.
 | Path | What it holds |
 |---|---|
 | `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab and worker-network. |
-| `sites-preview/` | The Worker for the Freebuff Sites preview: the static host, the hosted model and the optional backend (`backend.mjs`). |
+| `sites-preview/` | The Worker for the Freebuff Sites preview: the static host, the hosted model, the optional backend (`backend.mjs`) and the GitHub relay (`githubRelay.mjs`). |
 | `tools/check-layers.mjs` | The layer check (AR-01). |
 | `tools/fake-provider.mjs` | The local provider for a test with no key. Port 8788. |
 | `tools/fake-mcp.mjs` | The local MCP server for a test. Port 8789. |
 | `tools/make-og-card.mjs` | Draw `public/brand/og-card.png` with no dependency. |
-| `docs/` | The architecture, this map, the product rules, the security and data table, the style, the glossary and the test plan. |
+| `docs/` | The architecture, this map, the product rules, the security and data table, the style, the glossary, the test plan and the audit. |
+| `docs/plans/` | One plan for each item that is not executed. Start at `docs/plans/README.md`. |

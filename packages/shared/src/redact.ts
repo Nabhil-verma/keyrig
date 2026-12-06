@@ -31,8 +31,11 @@ export const PROVIDER_KEY_PREFIXES: readonly ProviderKeyPrefix[] = [
   { provider: "openai", prefix: "sk-svcacct-", minLength: 20 },
   { provider: "openai", prefix: "sk-admin-", minLength: 20 },
   { provider: "openrouter", prefix: "sk-or-v1-", minLength: 20 },
+  { provider: "google", prefix: "AIza", minLength: 35 },
+  { provider: "deepseek", prefix: "sk-", minLength: 20 },
   { provider: "openai", prefix: "sk-", minLength: 20 },
   { provider: "groq", prefix: "gsk_", minLength: 20 },
+  { provider: "freellmapi", prefix: "freellmapi-", minLength: 20 },
   { provider: "xai", prefix: "xai-", minLength: 20 },
   { provider: "perplexity", prefix: "pplx-", minLength: 20 },
 ];

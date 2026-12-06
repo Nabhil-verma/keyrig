@@ -1,5 +1,10 @@
 import { KeyrigError } from "@keyrig/shared";
-import { listModels, type ModelListResult, type ProviderManifest } from "@keyrig/providers";
+import {
+  baseUrlForAccount,
+  listModels,
+  type ModelListResult,
+  type ProviderManifest,
+} from "@keyrig/providers";
 import type { KeyVault } from "../keys/vault";
 
 /**
@@ -18,6 +23,7 @@ export interface LoadProviderModelsOptions {
 }
 
 export async function loadProviderModels(options: LoadProviderModelsOptions): Promise<ModelListResult> {
+  const key = options.keyId !== undefined ? options.vault.getKeyView(options.keyId) : undefined;
   const secret = options.keyId !== undefined ? options.vault.getSecret(options.keyId) : undefined;
 
   if (options.manifest.authType === "api-key" && secret === undefined) {
@@ -27,11 +33,25 @@ export async function loadProviderModels(options: LoadProviderModelsOptions): Pr
     });
   }
 
+  const accountBaseUrl = key === undefined ? undefined : baseUrlForAccount(options.manifest, key.projectId);
+  if (
+    options.manifest.accountIdBaseUrl !== undefined &&
+    options.baseUrl === undefined &&
+    accountBaseUrl === undefined
+  ) {
+    throw KeyrigError.fromCategory("invalid_request", {
+      code: "account_id_required",
+      message: `Add the ${options.manifest.accountIdLabel ?? "account id"} to this key.`,
+      action: "check_key",
+    });
+  }
+  const baseUrl = options.baseUrl ?? accountBaseUrl;
+
   return listModels({
     manifest: options.manifest,
     config: {
       ...(secret !== undefined ? { apiKey: secret } : {}),
-      ...(options.baseUrl !== undefined ? { baseUrl: options.baseUrl } : {}),
+      ...(baseUrl !== undefined ? { baseUrl } : {}),
       ...(options.signal !== undefined ? { signal: options.signal } : {}),
       ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
     },

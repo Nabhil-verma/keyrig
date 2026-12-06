@@ -14,6 +14,7 @@ A dash means the item does not apply.
 |---|---|---|---|
 | Provider key | Yes, encrypted in the vault | No | Yes |
 | Passphrase | Yes, never saved in clear text | No | Yes |
+| GitHub token | Yes, encrypted in the vault | No | Yes; the relay forwards it and stores nothing |
 | Chat message and prompt | Yes | No | Yes |
 | Chat title and thread | Yes | No | Yes |
 | Cost, usage and spend of the day | Yes | No | Yes |
@@ -62,6 +63,14 @@ returns 503, so a site can ship with the backend switched off (local mode is the
 The password row holds a PBKDF2-SHA-256 salt and hash, never the password. The session is the signed
 cookie from `hosted.mjs` under the name `keyrig_backend`.
 
+### The GitHub relay
+
+`/api/github/device/code` and `/api/github/device/token` forward two fixed GitHub device-flow calls
+(D-24). GitHub sends no CORS headers on those endpoints, so the Worker is the only path. The relay
+accepts only a POST, these two paths, four form fields and a body under 4,000 characters. A foreign
+`Origin` returns 403 (D-20). It returns JSON, stores no token and writes no log. It needs no database
+binding and no secret.
+
 ## Enforcement
 
 - PR-01. No key goes to the backend, to a tool or into a published item.
@@ -76,6 +85,11 @@ cookie from `hosted.mjs` under the name `keyrig_backend`.
 - PR-05. The streak is a device record. The backend cannot read it and does not hold it.
 - PR-01. The published tool is the code that the person chose. It holds no tool input, no chat and no
   key. The publish scan refuses the whole item when it finds a key-like string.
+- D-20. A backend mutation with a foreign `Origin` returns 403 with `origin_forbidden`. A request with no
+  `Origin` header is a non-browser client, so the check allows it. The session cookie is `HttpOnly`,
+  `Secure` and `SameSite=Lax`.
+- D-24. The GitHub relay forwards two fixed calls and stores no token. The routes accept no other path
+  and no other form field.
 
 ## Tests
 
@@ -83,15 +97,20 @@ cookie from `hosted.mjs` under the name `keyrig_backend`.
 - `packages/shared/src/tests/publish.test.ts`: PR-01 for the publish scan.
 - `packages/core/src/tests/sandbox.test.ts`: PR-01 for the tool sandbox.
 - `sites-preview/backend.test.mjs`: the allowlist, the publish scan, the accounts, the roles, the marketplace,
-  the feature requests, the votes, the setup token, the sign-in limits and the missing secret.
+  the feature requests, the votes, the setup token, the sign-in limits, the same-origin check and the
+  missing secret.
 - `sites-preview/d1-migration.test.mjs`: the case-insensitive account-name migration, including the
   conflict case that deletes nothing.
+- `sites-preview/githubRelay.test.mjs`: the two paths, the field allowlist, the origin check, the body
+  limit and the JSON errors.
 - `sites-preview/hosted.test.mjs`: the hosted salt requirement and the hosted session.
 - `npm run check:layers`: the guards stay in `shared` and `core`, and neither imports a higher layer.
 
 ## Threat model (2026-11-04)
 
 ### What keyrig protects
+
+- The backend from a cross-site mutation. `isForeignOrigin` refuses a POST from another origin (D-20).
 
 - A provider key in the browser. It is encrypted with AES-GCM and a PBKDF2 key from the passphrase. The
   vault never writes plain text, a label or the last four characters (KS-02, KS-04).

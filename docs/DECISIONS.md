@@ -7,7 +7,7 @@ The owner answered the open questions in section 7 of the reference spec on 2026
 | D-01 | First platform | Web and desktop. The web app comes first. Keys use WebCrypto (KS-02). The desktop keychain comes later (KS-01). |
 | D-02 | v1 scope | Chat, arena and artifacts. The coding agent comes in Phase 3. |
 | D-03 | Day-one providers | OpenAI-compatible, Anthropic and Ollama. |
-| D-04 | Server | No server. All data stays on the device. Corrected 2026-10-29: one optional hosted model runs on keyrig's Worker at `/api/ai/v1`. It runs only when the visitor picks it, and every other provider is still called from the browser (D-14). **Amended by D-07.** |
+| D-04 | Server | No server. All data stays on the device. Corrected 2026-10-29: one optional hosted model runs on keyrig's Worker at `/api/ai/v1`. It runs only when the visitor picks it, and every other provider is still called from the browser (D-14). **Amended by D-07 and D-24.** |
 | D-05 | License | MIT. |
 | D-06 | Teams | No. keyrig is for one user at a time. **Superseded by D-07 for accounts and roles.** |
 
@@ -23,8 +23,8 @@ The owner answered the open questions in section 7 of the reference spec on 2026
 | Number | Question | Decision |
 |---|---|---|
 | D-16 | Sign-in | A username and a password still make the account. Google adds a Gmail recovery address only. GitHub adds a commit account. Neither link signs in to keyrig. |
-| D-08 | OAuth without a server | Google Identity Services with a public client id, and the GitHub device flow with a public client id. A browser holds no client secret, so D-04 holds. |
-| D-09 | Agent tools | The tools work on a workspace in the browser. There is no shell tool, because a browser cannot start a process. The limits are in `packages/core/src/tools.ts`. |
+| D-08 | OAuth without a server | Google Identity Services with a public client id. The GitHub device flow runs through the Worker relay, because GitHub sends no CORS headers (D-24). A browser holds no client secret. |
+| D-09 | Agent tools | The tools work on a workspace in the browser. There is no shell tool, because a browser cannot start a process. The limits are in `packages/core/src/agent/tools.ts`. |
 | D-10 | 3D modelling | The model sends scene data. keyrig renders it with three.js. The model does not edit geometry in a viewport. |
 | D-11 | AI commit | A commit needs the profile switch, a connected account and a per-call approval. A delete and a commit never use auto approval. |
 
@@ -92,3 +92,69 @@ See [SECURITY.md](SECURITY.md) for the route list and the enforcement notes.
 The owner removed Phase 7 from the brief. keyrig does not build the Feature Scout, the `/scout` route
 or the ranked backlog, and no building starts without an approval in any case. Phase 6 is the last
 phase of this brief. There is no route, no store and no test for Phase 7.
+
+## D-18 The desktop shell (2026-12-06)
+
+The Windows desktop app uses Tauri 2. The shell is thin. It loads `apps/web` through the Platform Port.
+The OS keychain (KS-01) is a later phase. The app is not built. The open decisions are WD-03, WD-06 and
+WD-07.
+
+The older Windows plan called this decision D-07. D-07 is the optional backend. Use D-18 for the desktop
+shell.
+
+## D-19 The marketplace uses the live backend (2026-12-06)
+
+The marketplace uses the live D-07 backend (option M-B). The older Windows plan chose a static signed
+index (M-A). The owner note and D-07 replace that choice. A package still needs a hash. Signatures and the
+publisher recovery-email gate are open work in [plans/03-backend-trust-and-admin.md](plans/03-backend-trust-and-admin.md).
+
+## D-20 A mutation checks its origin (2026-12-06)
+
+The backend refuses a POST from a foreign `Origin` with 403. A request with no `Origin` header is a
+non-browser client, so the check allows it. The session cookie uses `HttpOnly`, `Secure` and `SameSite=Lax`.
+The check is `isForeignOrigin` in `sites-preview/backend.mjs`.
+
+## D-21 Seven more BYOK providers (2026-12-06)
+
+keyrig adds Groq, Grok (xAI), Google AI Studio, DeepSeek, OpenRouter, Cloudflare Workers AI
+and Kilo Gateway as API-key providers. All seven use the OpenAI chat adapter. Cloudflare
+Workers AI reads its account ID from the key record.
+
+Codex account sign-in is not built. It needs an OAuth token store, a token refresh path and
+a Responses adapter. The Codex CLI uses a local proxy, not a public browser endpoint. See
+[plans/07-codex-account.md](plans/07-codex-account.md).
+
+## D-22 FreeLLMAPI and the super key (2026-12-06)
+
+FreeLLMAPI is a local provider. The user runs it, then adds its unified key and base URL in
+keyrig. keyrig does not bundle the FreeLLMAPI server. The browser calls the local server, so
+the server must allow the keyrig origin in `DASHBOARD_ORIGINS`.
+
+The keyrig super key is a separate plan. It groups keys that are already in the vault. The
+browser routes each request and keeps every key on the device. It is not an OpenAI-compatible
+endpoint for other apps. See [plans/08-super-key.md](plans/08-super-key.md).
+
+## D-23 The super key works inside keyrig only (2026-12-06)
+
+The owner chose the inside-only form. A super key is a vault record with the provider id
+`keyrig-pool`. The browser routes each request to a member key. It sets provider, model, tool,
+image, daily cost, daily request, expiry and role limits. The core checks every limit again.
+
+There is no local OpenAI-compatible endpoint and no second server. A future endpoint needs a new
+decision and owner approval. The record holds no secret. The member keys remain in their own
+encrypted records.
+
+## D-24 The Worker relays the GitHub device flow (2026-12-06)
+
+GitHub sends no CORS headers on `github.com/login/device/code` and
+`github.com/login/oauth/access_token`. A browser cannot read their answers. The device flow cannot run
+from the page alone.
+
+The Worker now holds two fixed relay routes: `/api/github/device/code` and
+`/api/github/device/token`. Each route forwards one POST to GitHub and returns the JSON. The relay
+accepts only these two paths, a POST, four form fields and a body under 4,000 characters. A foreign
+`Origin` returns 403 (D-20). It returns JSON, stores no token and writes no log. It needs no database
+binding and no secret.
+
+The connection works only on the Worker host. Local mode has no relay, so it has no GitHub link. The
+browser still holds no client secret. The owner approved this change on 2026-12-06.
