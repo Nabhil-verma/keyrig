@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { isKeyrigError, type KeyrigErrorJSON } from "@keyrig/shared";
-import { createVaultExport, type KeyVault, type KeyView } from "@keyrig/core";
+import { POOL_PROVIDER_ID, createVaultExport, type KeyVault, type KeyView } from "@keyrig/core";
 import type { ProviderManifest } from "@keyrig/providers";
 import { Icon } from "./ui/Icon";
 
@@ -39,12 +39,17 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
   const [open, setOpen] = useState(true);
 
   const [label, setLabel] = useState("");
-  const [providerId, setProviderId] = useState(manifests[0]?.id ?? "openai");
+  const visibleManifests = manifests.filter((manifest) => manifest.id !== POOL_PROVIDER_ID);
+  const visibleKeys = keys.filter((key) => key.providerId !== POOL_PROVIDER_ID);
+  const [providerId, setProviderId] = useState(visibleManifests[0]?.id ?? "openai");
   const [secret, setSecret] = useState("");
   const [reveal, setReveal] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [replacing, setReplacing] = useState<string | null>(null);
   const [replacement, setReplacement] = useState("");
+
+  const selectedManifest = visibleManifests.find((item) => item.id === providerId);
+  const accountIdLabel = selectedManifest?.accountIdLabel ?? null;
 
   const run = async (task: () => Promise<void>): Promise<void> => {
     setBusy(true);
@@ -59,8 +64,19 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
     }
   };
 
-  const addKey = (): Promise<void> =>
-    run(async () => {
+  const addKey = (): Promise<void> => {
+    if (accountIdLabel !== null && projectId.trim().length === 0) {
+      setError({
+        code: "account_id_required",
+        category: "invalid_request",
+        message: `Add the ${accountIdLabel}.`,
+        retryable: false,
+        remediation: { action: "check_key" },
+        details: {},
+      });
+      return Promise.resolve();
+    }
+    return run(async () => {
       await vault.addKey({
         label,
         providerId,
@@ -72,6 +88,7 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
       setProjectId("");
       setReveal(false);
     });
+  };
 
   const saveReplacement = (id: string): Promise<void> =>
     run(async () => {
@@ -122,12 +139,12 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
       </div>
 
       <div id="vault-body" hidden={!open}>
-      {keys.length === 0 ? (
+      {visibleKeys.length === 0 ? (
         <p className="key-empty">No keys yet. Add your first key below.</p>
       ) : (
         <ul className="key-list">
-          {keys.map((key) => {
-            const manifest = manifests.find((item) => item.id === key.providerId);
+          {visibleKeys.map((key) => {
+            const manifest = visibleManifests.find((item) => item.id === key.providerId);
             return (
               <li key={key.id} className="key-card">
                 <div className="key-card-top">
@@ -145,7 +162,11 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
                 <div className="key-meta">
                   <span>Added {dateText(key.createdAt)}</span>
                   <span>{key.lastUsedAt ? `Used ${new Date(key.lastUsedAt).toLocaleTimeString()}` : "Not used yet"}</span>
-                  {key.projectId ? <span>Project {key.projectId}</span> : null}
+                  {key.projectId ? (
+                    <span>
+                      {manifest?.accountIdLabel ?? "Project"} {key.projectId}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="key-actions">
                   <button
@@ -239,9 +260,12 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
               className="select"
               disabled={!canManage}
               value={providerId}
-              onChange={(event) => setProviderId(event.target.value)}
+              onChange={(event) => {
+                setProviderId(event.target.value);
+                setProjectId("");
+              }}
             >
-              {manifests.map((manifest) => (
+              {visibleManifests.map((manifest) => (
                 <option key={manifest.id} value={manifest.id}>
                   {manifest.displayName}
                 </option>
@@ -277,14 +301,19 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
         </div>
 
         <div className="field">
-          <label htmlFor="key-project">Project (optional)</label>
-          <input              id="key-project"
+          <label htmlFor="key-project">{accountIdLabel ?? "Project (optional)"}</label>
+          <input
+            id="key-project"
               className="input"
               disabled={!canManage}
               value={projectId}
-            placeholder="Bind the key to a project"
+            placeholder={accountIdLabel === null ? "Bind the key to a project" : "Your account ID"}
+            aria-required={accountIdLabel !== null}
             onChange={(event) => setProjectId(event.target.value)}
           />
+          {accountIdLabel === null ? null : (
+            <p className="hint">Find the {accountIdLabel} in the provider dashboard.</p>
+          )}
         </div>
 
         {error ? <p className="inline-error callout">{error.message}</p> : null}
@@ -295,7 +324,7 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
           <button
             type="button"
             className="btn btn--primary btn--block"
-            disabled={busy || !canManage}
+            disabled={busy || !canManage || (accountIdLabel !== null && projectId.trim().length === 0)}
             onClick={addKey}
           >
             <Icon name="plus" size={15} />
@@ -308,9 +337,9 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
 
       {open ? null : (
         <p className="vault-summary">
-          {keys.length === 0
+          {visibleKeys.length === 0
             ? "No keys on this device."
-            : `${keys.length} ${keys.length === 1 ? "key" : "keys"} on this device.`}
+            : `${visibleKeys.length} ${visibleKeys.length === 1 ? "key" : "keys"} on this device.`}
         </p>
       )}
     </section>

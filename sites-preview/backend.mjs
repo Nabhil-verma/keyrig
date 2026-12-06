@@ -830,7 +830,30 @@ async function rolesRoute(request, env, store) {
 }
 
 /** The routes. The store holds the statements, so a test needs no database. */
+/**
+ * D-07: a browser mutation must come from this origin. A request with no
+ * Origin header is a non-browser client, so the check does not block it.
+ */
+export function isForeignOrigin(request) {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return false;
+  }
+  const origin = request.headers.get("origin");
+  if (origin === null || origin.length === 0) {
+    return false;
+  }
+  try {
+    return new URL(origin).origin !== new URL(request.url).origin;
+  } catch {
+    return true;
+  }
+}
+
 export async function routeWithStore(request, env, pathname, store) {
+  if (isForeignOrigin(request)) {
+    return problem(403, "origin_forbidden", "keyrig refuses a mutation from another origin.");
+  }
   const url = new URL(request.url);
   switch (pathname) {
     case "/api/backend/account":

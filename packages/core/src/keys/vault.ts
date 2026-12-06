@@ -1,4 +1,10 @@
 import { KeyrigError, createDocument, createId, isVersionedDocument, type StorageLike } from "@keyrig/shared";
+import {
+  POOL_PROVIDER_ID,
+  isSuperKeyConfig,
+  normalizeSuperKeyConfig,
+  type SuperKeyConfig,
+} from "./superKey";
 
 /**
  * KS-02: in a browser, encrypt every key with WebCrypto and the user passphrase
@@ -51,10 +57,22 @@ export interface KeyView {
   createdAt: string;
   lastUsedAt?: string;
   projectId?: string;
+  /** A super key record. It holds no secret. */
+  pool?: SuperKeyConfig;
 }
 
 interface KeyRecord extends KeyView {
   secret: string;
+}
+
+export interface SuperKeyInput {
+  label: string;
+  config: SuperKeyConfig;
+}
+
+export interface SuperKeyUpdate {
+  label?: string;
+  config?: SuperKeyConfig;
 }
 
 interface EncryptedBlob {
@@ -355,6 +373,61 @@ export class KeyVault {
     return this.#view(record);
   }
 
+  /**
+   * Add a super key. The record holds the member ids and the permissions, not a
+   * secret. The encrypted vault stores it beside the normal keys.
+   */
+  async addSuperKey(input: SuperKeyInput): Promise<KeyView> {
+    const items = this.#requireItems();
+    this.#validateSuperKeyInput(input);
+    const record: KeyRecord = {
+      id: this.#randomId(),
+      label: input.label.trim(),
+      providerId: POOL_PROVIDER_ID,
+      secret: "",
+      last4: "pool",
+      createdAt: new Date(this.#now()).toISOString(),
+      pool: normalizeSuperKeyConfig(input.config),
+    };
+    items.push(record);
+    await this.persist();
+    return this.#view(record);
+  }
+
+  /** Change the label or the permissions of a super key. Its id does not change. */
+  async updateSuperKey(id: string, input: SuperKeyUpdate): Promise<KeyView> {
+    const items = this.#requireItems();
+    const item = items.find((candidate) => candidate.id === id);
+    if (!item || item.providerId !== POOL_PROVIDER_ID) {
+      throw KeyrigError.fromCategory("invalid_request", {
+        code: "pool_not_found",
+        message: "keyrig cannot find this super key.",
+        action: "check_key",
+      });
+    }
+    if (input.label !== undefined) {
+      this.#validateLabel(input.label);
+      const duplicate = items.some(
+        (candidate) =>
+          candidate.id !== id && candidate.label.trim().toLowerCase() === input.label?.trim().toLowerCase(),
+      );
+      if (duplicate) {
+        throw KeyrigError.fromCategory("invalid_request", {
+          code: "duplicate_key_label",
+          message: "Another key has this label. Use a different label.",
+          action: "check_settings",
+        });
+      }
+      item.label = input.label.trim();
+    }
+    if (input.config !== undefined) {
+      this.#validateSuperKeyConfig(input.config);
+      item.pool = normalizeSuperKeyConfig(input.config);
+    }
+    await this.persist();
+    return this.#view(item);
+  }
+
   /** KS-05: replace a key without a change to open chats. The id does not change. */
   async replaceSecret(id: string, secret: string): Promise<KeyView> {
     const items = this.#requireItems();
@@ -363,6 +436,13 @@ export class KeyVault {
       throw KeyrigError.fromCategory("invalid_request", {
         code: "key_not_found",
         message: "keyrig cannot find this key.",
+        action: "check_key",
+      });
+    }
+    if (item.providerId === POOL_PROVIDER_ID) {
+      throw KeyrigError.fromCategory("invalid_request", {
+        code: "pool_has_no_secret",
+        message: "A super key has no secret to replace. Edit its members instead.",
         action: "check_key",
       });
     }
@@ -482,7 +562,46 @@ export class KeyVault {
       createdAt: item.createdAt,
       ...(item.lastUsedAt !== undefined ? { lastUsedAt: item.lastUsedAt } : {}),
       ...(item.projectId !== undefined ? { projectId: item.projectId } : {}),
+      ...(item.pool !== undefined && isSuperKeyConfig(item.pool)
+        ? { pool: normalizeSuperKeyConfig(item.pool) }
+        : {}),
     };
+  }
+
+  #validateLabel(label: string): void {
+    if (typeof label !== "string" || label.trim().length === 0) {
+      throw KeyrigError.fromCategory("invalid_request", {
+        code: "missing_key_label",
+        message: "Add a label for the key.",
+        action: "check_settings",
+      });
+    }
+  }
+
+  #validateSuperKeyConfig(config: SuperKeyConfig): void {
+    if (!isSuperKeyConfig(config) || normalizeSuperKeyConfig(config).members.length === 0) {
+      throw KeyrigError.fromCategory("invalid_request", {
+        code: "pool_needs_member",
+        message: "Add at least one saved key to the super key.",
+        action: "check_settings",
+      });
+    }
+  }
+
+  #validateSuperKeyInput(input: SuperKeyInput): void {
+    this.#validateLabel(input.label);
+    if (
+      this.#requireItems().some(
+        (item) => item.label.trim().toLowerCase() === input.label.trim().toLowerCase(),
+      )
+    ) {
+      throw KeyrigError.fromCategory("invalid_request", {
+        code: "duplicate_key_label",
+        message: "Another key has this label. Use a different label.",
+        action: "check_settings",
+      });
+    }
+    this.#validateSuperKeyConfig(input.config);
   }
 
   #requireItems(): KeyRecord[] {
@@ -496,6 +615,13 @@ export class KeyVault {
   }
 
   #validateInput(input: KeyInput): void {
+    if (input.providerId === POOL_PROVIDER_ID) {
+      throw KeyrigError.fromCategory("invalid_request", {
+        code: "pool_provider_reserved",
+        message: "Use the Super keys tab to add a super key.",
+        action: "check_settings",
+      });
+    }
     if (typeof input.label !== "string" || input.label.trim().length === 0) {
       throw KeyrigError.fromCategory("invalid_request", {
         code: "missing_key_label",

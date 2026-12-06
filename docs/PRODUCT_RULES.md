@@ -9,6 +9,9 @@ The keyrig server MUST NOT see a key unless the user turns on a server feature a
 keyrig has no server in local mode. The browser encrypts each key with the user passphrase before it
 saves the key. The key is decrypted in memory for one request only.
 
+The optional backend (D-07) holds accounts, roles, published tools, feature requests and votes. It holds
+no key. The optional hosted model (D-14) runs on the Worker. It does not use a user key.
+
 Enforcement:
 
 - No key goes to the backend, to a tool, or into a published item.

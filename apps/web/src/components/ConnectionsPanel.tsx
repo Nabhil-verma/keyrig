@@ -230,8 +230,8 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
             ) : null}
           </div>
           <p className="hint">
-            keyrig asks GitHub for a short code. Type the code on the GitHub page. keyrig then holds a token in the
-            encrypted vault. The token can read and write every repository of the account.
+            The hosted keyrig site asks GitHub for a short code. Type the code on the GitHub page. keyrig then
+            holds a token in the encrypted vault. The token can read and write every repository of the account.
           </p>
         </>
       ) : (
