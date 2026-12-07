@@ -16,6 +16,11 @@
       "name": "backend.mjs",
       "type": "esm",
       "path": "./backend.mjs"
+    },
+    {
+      "name": "githubRelay.mjs",
+      "type": "esm",
+      "path": "./githubRelay.mjs"
     }
   ],
   "assetsDirectory": "./public"

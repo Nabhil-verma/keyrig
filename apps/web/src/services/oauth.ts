@@ -1,8 +1,8 @@
 import {
   GITHUB_API_URL,
-  GITHUB_DEVICE_CODE_URL,
+  GITHUB_RELAY_CODE_PATH,
+  GITHUB_RELAY_TOKEN_PATH,
   GITHUB_SCOPE,
-  GITHUB_TOKEN_URL,
   GOOGLE_SCRIPT_URL,
   parseGithubDeviceStart,
   parseGithubToken,
@@ -13,10 +13,11 @@ import { KeyrigError } from "@keyrig/shared";
 /**
  * The browser side of the two connections.
  *
- * Both flows use a public client id only, so no keyrig server sits between the
- * browser and Google or GitHub. Google sends an ID token that names a verified
- * Gmail address. GitHub uses the device flow: the user types a short code on
- * github.com, and keyrig receives a token for the account.
+ * Both flows use a public client id only. Google sends an ID token that names
+ * a verified Gmail address. GitHub uses the device flow: the user types a short
+ * code on github.com, and keyrig receives a token for the account. GitHub sends
+ * no CORS headers on its two device endpoints, so the keyrig Worker forwards
+ * those two calls (D-24).
  */
 
 interface GoogleIdApi {
@@ -125,10 +126,36 @@ export async function requestGoogleIdToken(clientId: string): Promise<string> {
   });
 }
 
-async function postForm(url: string, body: Record<string, string>): Promise<unknown> {
+/** The relay error body. GitHub uses a string; the relay uses an object. */
+function relayMessage(value: unknown): string | null {
+  if (value === null || typeof value !== "object") {
+    return null;
+  }
+  const error = (value as { error?: unknown }).error;
+  if (typeof error === "string" && error.length > 0) {
+    return `GitHub sent ${error}. Check the client id, then try again.`;
+  }
+  if (error !== null && typeof error === "object") {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.length > 0) {
+      return message;
+    }
+  }
+  return null;
+}
+
+function relayMissing(): KeyrigError {
+  return KeyrigError.fromCategory("network", {
+    code: "github_relay_missing",
+    message: "The GitHub connection needs the hosted keyrig site. Open the site, then connect GitHub.",
+    action: "check_settings",
+  });
+}
+
+async function postForm(path: string, body: Record<string, string>): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetch(path, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -139,26 +166,32 @@ async function postForm(url: string, body: Record<string, string>): Promise<unkn
   } catch {
     throw KeyrigError.fromCategory("network", {
       code: "github_unreachable",
-      message: "keyrig cannot reach GitHub. Check the network, and check that the GitHub app accepts this address.",
+      message: "keyrig cannot reach GitHub. Check the network, then try again.",
       action: "check_network",
     });
   }
-  if (!response.ok) {
-    throw KeyrigError.fromCategory("network", {
-      code: "github_refused_request",
-      message: "GitHub refused the request. Check the client id, then try again.",
-      action: "check_settings",
-    });
-  }
+
+  let answer: unknown;
   try {
-    return (await response.json()) as unknown;
+    answer = (await response.json()) as unknown;
   } catch {
+    if (response.status === 404 || response.status === 405) {
+      throw relayMissing();
+    }
     throw KeyrigError.fromCategory("server", {
       code: "github_bad_answer",
       message: "GitHub sent an answer that keyrig cannot read. Try again.",
       action: "retry",
     });
   }
+  if (!response.ok) {
+    throw KeyrigError.fromCategory("network", {
+      code: "github_refused_request",
+      message: relayMessage(answer) ?? "GitHub refused the request. Check the client id, then try again.",
+      action: "check_settings",
+    });
+  }
+  return answer;
 }
 
 export async function startGithubDevice(clientId: string): Promise<GithubDeviceStart> {
@@ -169,7 +202,7 @@ export async function startGithubDevice(clientId: string): Promise<GithubDeviceS
       action: "check_settings",
     });
   }
-  const body = await postForm(GITHUB_DEVICE_CODE_URL, {
+  const body = await postForm(GITHUB_RELAY_CODE_PATH, {
     client_id: clientId.trim(),
     scope: GITHUB_SCOPE,
   });
@@ -202,7 +235,7 @@ export async function pollGithubToken(input: {
   let wait = Math.max(1, input.intervalSeconds);
   while (Date.now() < deadline) {
     await sleep(wait * 1000, input.signal);
-    const body = await postForm(GITHUB_TOKEN_URL, {
+    const body = await postForm(GITHUB_RELAY_TOKEN_PATH, {
       client_id: input.clientId,
       device_code: input.deviceCode,
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",

@@ -39,8 +39,9 @@ from the `_redirects` and `vercel.json` files, which are for Netlify, Cloudflare
 extension it returns `index.html` with status 200. That makes `/providers`, `/security` and `/app` work
 on a direct visit. A missing asset keeps its 404.
 
-`manifest.json` lists every local module that the Worker imports: `worker.mjs`, `hosted.mjs` and
-`backend.mjs`. `sites-preview/manifest.test.mjs` fails when an import is missing from that list.
+`manifest.json` lists every local module that the Worker imports: `worker.mjs`, `hosted.mjs`,
+`backend.mjs` and `githubRelay.mjs`. `sites-preview/manifest.test.mjs` fails when an import is missing
+from that list.
 
 ## Attach the database
 
@@ -69,11 +70,19 @@ depend on it.
 | `/api/backend/account` | GET | signed in | The account name and the role. |
 | `/api/backend/account?mode=sign-up` | POST | anyone | Create the account. The first account on the site is the owner. |
 | `/api/backend/account?mode=sign-in` | POST | anyone | Check the password and set the session cookie. |
+| `/api/backend/sign-out` | POST | signed in | End the session cookie. The local vault is not affected. |
 | `/api/backend/tools` | GET | anyone | The published tools. |
 | `/api/backend/tools` | POST | signed in | Publish one tool. A key-like string refuses the item (PR-01). |
+| `/api/backend/requests` | GET | anyone | The feature requests with the vote count and the status. |
 | `/api/backend/requests` | POST | signed in | One feature request. |
+| `/api/backend/request-votes` | POST | signed in | One vote on one feature request. |
+| `/api/backend/request-status` | POST | owner or admin | One request status and its reason. |
 | `/api/backend/votes` | POST | signed in | One vote on one tool. |
+| `/api/backend/roles` | GET | owner or admin | The account list and the role of each account. |
 | `/api/backend/roles` | POST | owner or admin | Change one role. |
+
+A mutation with a foreign `Origin` returns 403 with `origin_forbidden`. A request with no `Origin`
+header is a non-browser client, so the check allows it.
 
 The password row holds a PBKDF2-SHA-256 salt and hash with 100,000 iterations. The session is the signed
 cookie from `hosted.mjs` under the name `keyrig_backend`.
@@ -101,6 +110,14 @@ metadata, are written in one batch, so a partial row cannot remain after a faile
 are removed when a new session is created. There is no key, chat, prompt, cost, usage or streak table
 (PR-05). See [../docs/SECURITY.md](../docs/SECURITY.md).
 
+## The GitHub relay
+
+`/api/github/device/code` and `/api/github/device/token` forward the two GitHub device-flow calls (D-24).
+GitHub sends no CORS headers on those endpoints, so the browser cannot read the answers. The relay
+accepts only these two paths, a POST, four form fields and a body under 4,000 characters. A foreign
+`Origin` returns 403. It returns JSON, stores no token and writes no log. It needs no database binding
+and no secret. The GitHub connection works only when the app runs on this Worker.
+
 ## The hosted model
 
 `/api/ai/v1/models` and `/api/ai/v1/chat/completions` are the one server route. The Worker forwards an
@@ -108,19 +125,22 @@ OpenAI-shaped body to the Workers AI REST API and returns its stream, so the bro
 `openai-chat` wire format. Three models are allowed, `max_tokens` is clamped to 700, and every call is
 counted in D1 before it runs.
 
-The route needs three secrets, set in Sites → Secrets:
+The route needs four values, set in Sites → Secrets:
 
 | Name | Value |
 |---|---|
 | `CF_ACCOUNT_ID` | The Cloudflare account id that owns Workers AI. |
 | `CF_AI_TOKEN` | An API token with the Workers AI Read and Edit permissions. |
 | `HOSTED_IP_SALT` | Any long random text, used to hash an address. |
+| `HOSTED_ACCESS_CODE` | The code that opens `/hosted`. At least 8 characters. |
 
 Copy `.env.example` for the full list. Do not commit a real value.
 
-Until all three are set, both paths return 503 with "The hosted model is not set up on this site."
+Until all four are set, both paths return 503 with "The hosted model is not set up on this site."
 A missing `DB` binding returns the same 503, so the route never runs uncapped.
 
+The visitor enters the access code at `/hosted`. The Worker sets a signed `HttpOnly`, `SameSite=Lax`
+cookie. The route refuses a call without the cookie.
+
 The counters live in `hosted_usage`, which the Worker creates on the first call: 30 requests a day for
-each install, 120 for each address, and 500 for the site. The route has no sign-in gate, so the site
-wide cap is the real ceiling.
+each install, 120 for each address, and 500 for the site. The site-wide cap is the real ceiling.

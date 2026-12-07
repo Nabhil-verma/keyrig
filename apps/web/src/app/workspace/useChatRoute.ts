@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyView, RoleId, SignedInAccount } from "@keyrig/core";
-import { can, loadProviderModels } from "@keyrig/core";
+import { POOL_PROVIDER_ID, can, loadProviderModels } from "@keyrig/core";
 import {
+  baseUrlForAccount,
   checkBaseUrl,
   findModel,
   getManifest,
@@ -51,12 +52,55 @@ export function useChatRoute(options: UseChatRouteOptions) {
   const pricing = catalogModel?.pricing;
   const providerKeys = keys.filter((key) => key.providerId === providerId);
   const selectedKey = keys.find((key) => key.id === keyId);
+  const isSuperKey = providerId === POOL_PROVIDER_ID;
+  const accountBaseUrl = baseUrlForAccount(manifest, selectedKey?.projectId);
+
+  /** The super key lists its members' catalog models and the "auto" route. */
+  const poolModels = useMemo(() => {
+    if (!isSuperKey) {
+      return [];
+    }
+    const ids = new Set<string>(["auto"]);
+    const allowedModels = selectedKey?.pool?.permissions.modelIds ?? [];
+    const allowedProviders = selectedKey?.pool?.permissions.providerIds ?? [];
+    const add = (model: string): void => {
+      if (allowedModels.length === 0 || allowedModels.includes(model)) {
+        ids.add(model);
+      }
+    };
+    for (const member of selectedKey?.pool?.members ?? []) {
+      if (allowedProviders.length > 0 && !allowedProviders.includes(member.providerId)) {
+        continue;
+      }
+      const memberManifest = manifests.find((item) => item.id === member.providerId);
+      if (memberManifest === undefined) {
+        continue;
+      }
+      if (member.models !== "all") {
+        for (const model of member.models) {
+          add(model);
+        }
+        continue;
+      }
+      if (memberManifest.defaultModel.trim().length > 0) {
+        add(memberManifest.defaultModel);
+      }
+      if (catalog !== null) {
+        for (const model of modelsForProvider(catalog, member.providerId)) {
+          add(model.id);
+        }
+      }
+    }
+    return [...ids].sort((left, right) =>
+      left === "auto" ? -1 : right === "auto" ? 1 : left.localeCompare(right),
+    );
+  }, [catalog, isSuperKey, manifests, selectedKey?.pool]);
 
   const baseUrlCheck =
     manifest.supportsCustomBaseUrl && baseUrl.trim().length > 0 ? checkBaseUrl(baseUrl.trim()) : null;
   const customBaseBlocked = baseUrlCheck !== null && !baseUrlCheck.allowed;
   const effectiveBaseUrl =
-    manifest.supportsCustomBaseUrl && baseUrl.trim().length > 0 ? baseUrl.trim() : undefined;
+    manifest.supportsCustomBaseUrl && baseUrl.trim().length > 0 ? baseUrl.trim() : accountBaseUrl;
 
   const applyManifest = useCallback((next: ProviderManifest | undefined): void => {
     setModelId(next?.defaultModel ?? "");
@@ -103,8 +147,17 @@ export function useChatRoute(options: UseChatRouteOptions) {
 
   /** PV-11: ask the provider for its model names after a short pause. */
   useEffect(() => {
+    if (isSuperKey) {
+      setProviderModels(poolModels);
+      setModelsBusy(false);
+      setModelsError(poolModels.length <= 1 ? "Add a member key to list its models." : null);
+      return;
+    }
     const canList = session !== null && can(role, "route.manage") && manifest.abilities.modelList;
-    const hasKey = manifest.authType !== "api-key" || providerKeys.length > 0;
+    const hasAccountId = (selectedKey?.projectId?.trim().length ?? 0) > 0;
+    const hasKey =
+      manifest.authType !== "api-key" ||
+      (providerKeys.length > 0 && (manifest.accountIdBaseUrl === undefined || hasAccountId));
     if (!canList || !hasKey) {
       setProviderModels([]);
       setModelsBusy(false);
@@ -157,7 +210,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [session, manifest, keyId, effectiveBaseUrl, providerKeys.length, role, modelsNonce]);
+  }, [session, manifest, keyId, selectedKey?.projectId, effectiveBaseUrl, providerKeys.length, role, modelsNonce, isSuperKey, poolModels]);
 
   /** Keep the route for this account. The write is best effort. */
   useEffect(() => {
@@ -218,6 +271,8 @@ export function useChatRoute(options: UseChatRouteOptions) {
     pricing,
     providerKeys,
     selectedKey,
+    isSuperKey,
+    poolModels,
     providerModels,
     modelsBusy,
     modelsError,

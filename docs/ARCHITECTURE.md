@@ -13,7 +13,7 @@ apps/web  ->  core  ->  providers  ->  shared
 |---|---|---|
 | `shared` | Error contract, redaction, schema versions | Import a workspace package |
 | `providers` | Manifests, catalog, cost, error classification, wire formats | Import `core` or an app |
-| `core` | Key vault, keyring, usage bus, chat orchestration | Import an app |
+| `core` | Key vault, accounts, roles, usage bus, chat orchestration | Import an app |
 | `apps/*` | Screens and user input | Write settings files directly (AR-04) |
 
 `node tools/check-layers.mjs` reads every import and fails on an upward import.
@@ -44,6 +44,20 @@ A new provider adds one manifest and one adapter. It does not change `core`.
 
 Only status 401 and 403 mean "the key failed". The classification code does not read words such as
 "unauthorized" for that decision.
+
+## The Worker
+
+The Worker is outside the four layers. It serves the static app and holds the optional routes.
+
+| Route | Holds | Rule |
+|---|---|---|
+| `/api/ai/v1/*` | The hosted model. keyrig pays. | D-14 |
+| `/api/backend/*` | Accounts, roles, published tools, feature requests and votes. | D-07 |
+| `/api/github/*` | The GitHub device-flow relay. Two fixed calls. | D-24 |
+
+The Worker never receives a provider key. It forwards the GitHub device flow and stores no token. The
+backend never receives a chat, a prompt, a cost, a usage record or a streak (PR-01, PR-05). A mutation
+with a foreign `Origin` returns 403 (D-20).
 
 ## Key path
 

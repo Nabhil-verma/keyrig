@@ -37,6 +37,15 @@ The tests need no key and no network. Run `npm test`.
 | PV-01 offline start with the cache | `catalog.test.ts`: "starts with a stale cache when the network is off" |
 | PV-01 starter catalog when the cache is empty | `catalog.test.ts`: "starts with the bundled catalog when there is no cache and no network" |
 | PV-02 manifest fields | `manifest.test.ts`: "has every required field and a unique id" |
+| PV-02 the new BYOK providers | `manifest.test.ts`: "adds the seven BYOK providers with their current base URLs"; "names the known key prefix for each new provider" |
+| PV-02 FreeLLMAPI | `manifest.test.ts`: "adds FreeLLMAPI as a local OpenAI-compatible provider" |
+| PV-02 the native super key | `manifest.test.ts`: "adds the native super key as a local route marker" |
+| P-08 the super key record | `superKey.test.ts`: "stores the member list in the encrypted vault and holds no secret"; "updates the label and permissions without a change to the id"; "refuses a normal key for the pool provider and a secret replacement for a pool" |
+| P-08 the super key route | `superKey.test.ts`: "fails over to the next member after a rate limit"; "keeps a failed member out of the next request for a short time"; "sends a member request to the base URL of that member" |
+| P-08 the super key permissions | `superKey.test.ts`: "blocks a request that the model permission does not allow"; "blocks tools, images, roles, expiry, a disabled key and the daily limits"; "blocks a disabled super key" |
+| P-08 the super key helpers | `superKey.test.ts`: "normalizes an empty record to the safe defaults"; "uses the member model list before the provider default for auto"; "keeps an allowed member base URL and drops a blocked one"; "orders the candidates by priority, provider turns and price" |
+| P-08 the daily counters | `poolUsageStore.test.ts`: "counts the cost and the requests of one day"; "keeps the days apart and remembers an unknown price" |
+| PV-02 the Cloudflare account URL | `manifest.test.ts`: "builds the Cloudflare account URL from the key account id"; `packages/core/src/tests/models.test.ts`: "builds the Cloudflare model URL from the key account id"; `chat.test.ts`: "builds the request URL from the account id in the key"; "refuses the key without an account id" |
 | PV-03 intent, rule, wire format | `rules.test.ts`: "builds the OpenAI plan with a named rule" |
 | PV-03 a new provider needs one rule | `rules.test.ts`: "adds a provider with one rule and no core change" |
 | PV-05 local and custom endpoints | `manifest.test.ts`: "has the three day-one providers and the local types" |
@@ -78,11 +87,15 @@ The tests need no key and no network. Run `npm test`.
 | D-07 the backend is off without a database | `sites-preview/backend.test.mjs`: "refuses every call when the site has no database" |
 | D-07 accounts and roles on the backend | `sites-preview/backend.test.mjs`: "makes the first account the owner and the next account a viewer"; "lets an owner change a role and refuses a change of your own role" |
 | D-07 one owner under a concurrent first sign-up | `sites-preview/backend.test.mjs`: "makes exactly one owner when two first sign-ups overlap" |
+| D-07 a mutation checks its origin | `sites-preview/backend.test.mjs`: "detects a foreign origin and ignores a safe method"; "refuses a POST with a foreign origin and writes nothing"; "allows a POST with the same origin"; "allows a POST with no origin for a non-browser client" |
 | D-07 a duplicate sign-up is refused, including under a race | `backend.test.mjs`: "returns 409 when the same name signs up twice at once" |
 | D-07 a database failure is a safe error | `backend.test.mjs`: "returns a safe error when the database store fails" |
 | D-07 a backend body is JSON and bounded | `backend.test.mjs`: "refuses a body that is not JSON"; "refuses a body that declares more than the limit before it reads the body" |
 | D-07 the deployment manifest lists every Worker module | `sites-preview/manifest.test.mjs`: "lists each local import, including the backend" |
 | D-07 the Worker attaches the backend when DB is present | `sites-preview/worker.test.mjs`: "runs sign-up, account and marketplace calls through the Worker and SQLite" |
+| D-24 the GitHub relay forwards two fixed calls | `sites-preview/githubRelay.test.mjs`: "forwards a device code request and drops an unknown field"; "forwards a token poll to the token endpoint" |
+| D-24 the GitHub relay refuses a foreign origin, a GET, a large body and a missing client id | `sites-preview/githubRelay.test.mjs`: "refuses a foreign origin, a GET and an unknown path"; "refuses a large body and a missing client id" |
+| D-24 the GitHub relay returns one JSON error | `sites-preview/githubRelay.test.mjs`: "turns a GitHub failure and a bad answer into one JSON error" |
 | D-07 the D1 store creates its schema and indexes | `sites-preview/d1.test.mjs`: "creates the schema and the read indexes in one script" |
 | D-07 the D1 store writes a tool and its data together | `d1.test.mjs`: "writes a tool and its data together, and rolls the pair back on failure" |
 | D-07 the D1 store prunes expired sessions | `d1.test.mjs`: "prunes an expired session when it creates a new one" |

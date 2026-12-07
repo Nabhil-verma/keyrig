@@ -6,9 +6,11 @@ import { KeyrigError } from "@keyrig/shared";
  * - Google supplies a recovery email address. It never signs in to keyrig.
  * - GitHub supplies an account for a commit. It never signs in to keyrig.
  *
- * Both flows use a client id only. A browser cannot keep a client secret, so
- * keyrig keeps D-04: no keyrig server is in the path. The user creates the two
- * OAuth apps and pastes the client ids (see docs/CONNECTIONS.md).
+ * Both flows use a client id only. A browser cannot keep a client secret. The
+ * Google flow runs in the browser. The GitHub device flow runs through the
+ * keyrig Worker, because GitHub sends no CORS headers on its two device
+ * endpoints (D-24). The user creates the two OAuth apps and pastes the client
+ * ids (see docs/CONNECTIONS.md).
  *
  * The Google token is checked for issuer, audience, expiry and a verified
  * Gmail address. A browser cannot check the signature without the Google
@@ -19,8 +21,9 @@ import { KeyrigError } from "@keyrig/shared";
 export const GMAIL_DOMAINS: readonly string[] = ["gmail.com", "googlemail.com"];
 export const GOOGLE_ISSUERS: readonly string[] = ["accounts.google.com", "https://accounts.google.com"];
 export const GOOGLE_SCRIPT_URL = "https://accounts.google.com/gsi/client";
-export const GITHUB_DEVICE_CODE_URL = "https://github.com/login/device/code";
-export const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
+/** The two same-origin relay paths. The Worker forwards them to GitHub (D-24). */
+export const GITHUB_RELAY_CODE_PATH = "/api/github/device/code";
+export const GITHUB_RELAY_TOKEN_PATH = "/api/github/device/token";
 export const GITHUB_API_URL = "https://api.github.com";
 /** The repo scope gives read and write access to every repository of the account. */
 export const GITHUB_SCOPE = "repo";

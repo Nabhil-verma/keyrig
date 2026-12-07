@@ -101,7 +101,7 @@ cp apps/web/.env.example apps/web/.env
 | Variable                | Description                                                         |
 | ----------------------- | ------------------------------------------------------------------- |
 | `VITE_GOOGLE_CLIENT_ID` | Optional public client ID for the Google recovery email flow.       |
-| `VITE_GITHUB_CLIENT_ID` | Optional public client ID for the GitHub device authorization flow. |
+| `VITE_GITHUB_CLIENT_ID` | Optional public client ID for the relayed GitHub device flow. It needs the hosted Worker. |
 
 WARNING: Never place a private key, a client secret or an API credential in an environment file.
 
@@ -129,7 +129,8 @@ WARNING: Never place a private key, a client secret or an API credential in an e
 ## Features
 
 - **Encrypted key vault.** Protects your keys with PBKDF2 (600,000 iterations) and AES-GCM encryption in browser storage. Decrypted keys stay in memory only.
-- **Multiple providers.** Connects to OpenAI, Anthropic, Ollama, LM Studio, Freebuff and any OpenAI-compatible endpoint.
+- **Multiple providers.** Connects to OpenAI, Anthropic, Groq, Grok (xAI), Google AI Studio, DeepSeek, OpenRouter, Cloudflare Workers AI, Kilo Gateway, FreeLLMAPI, Ollama, LM Studio, Freebuff, keyrig hosted and any OpenAI-compatible endpoint. The hosted model is optional and does not use your key.
+- **Native super key.** Groups saved keys behind one route. It sets provider, model, tool, image, daily cost, daily request, expiry and role limits. The browser routes each request and fails over to the next member. The super key has no secret and no server.
 - **Streaming chat.** Delivers model responses as a live text stream. The stop button retains partial text safely.
 - **Model arena.** Sends one prompt to multiple models at the same time. You can compare response time, token usage and cost.
 - **Provenance and cost transparency.** Displays the model name, the key label, the token usage and the estimated cost for each response.
@@ -194,18 +195,28 @@ Run the full test suite with one command:
 npm test
 ```
 
-<<<<<<< HEAD
-The suite runs **538 tests in 58 files**. It replays recorded provider traffic. It needs no network and
+The suite runs **614 tests in 64 files**. It replays recorded provider traffic. It needs no network and
 no key. It covers the vault, the providers, the core, the guard prompt, the budget, the app stores, the
-tool sandbox, the backend stores and the offline shell.
+tool sandbox, the backend and the offline shell.
 
 - [docs/TEST_PLAN.md](docs/TEST_PLAN.md) maps each rule to the test that proves it.
 - [packages/providers/src/tests/fixtures](packages/providers/src/tests/fixtures) holds the recorded traffic.
-- The browser checks in the test plan were run by hand against the local test provider.
 - `e2e/two-tab.spec.ts` proves that a second tab cannot keep a stale vault.
-- The offline check is a documented manual step in the test plan.
+- `e2e/offline.spec.ts` proves that a production build starts offline.
 
 Many test names include the rule ID that they check. The test plan lists the link between each rule and its tests.
+
+To run the other checks:
+
+```bash
+# Verify TypeScript types and package layer rules
+npm run typecheck
+
+# Run browser end-to-end tests
+npm run test:e2e
+```
+
+See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) for the complete list of requirement rules and tests.
 
 ---
 
@@ -225,22 +236,7 @@ The brand mark is a key head with a central hub and three nodes. The mark is in
 
 ## Deploy the web app
 
-Build the app. The output goes to `apps/web/dist`.
-=======
-The test suite runs with Vitest. It replays recorded provider traffic fixtures from [`packages/providers/src/tests/fixtures`](packages/providers/src/tests/fixtures). The unit tests require no network connection and no real key.
-
-To run additional test checks:
->>>>>>> cf6fcbb4f90e5e284de2c4fe66a9268c4a8e467e
-
-```bash
-# Verify TypeScript types and package layer rules
-npm run typecheck
-
-# Run browser end-to-end tests
-npm run test:e2e
-```
-
-See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) for the complete list of requirement rules and tests.
+Build the app. The output goes to `apps/web/dist`. You can serve that folder as a static site. The SPA needs one rewrite rule: an unknown GET path without a file extension returns `index.html`.
 
 ---
 
@@ -275,6 +271,8 @@ Follow these contribution guidelines:
 | [docs/CONNECTIONS.md](docs/CONNECTIONS.md)     | Google account recovery and GitHub device-flow integration.             |
 | [docs/DECISIONS.md](docs/DECISIONS.md)         | Architecture decision records and product rationale.                    |
 | [docs/INSPIRED_BY.md](docs/INSPIRED_BY.md)     | Open-source inspirations for keyrig.                                    |
+| [docs/AUDIT.md](docs/AUDIT.md)                 | Repository audit and current state.                                     |
+| [docs/plans/](docs/plans/)                     | Plans that are not executed.                                            |
 
 ---
 

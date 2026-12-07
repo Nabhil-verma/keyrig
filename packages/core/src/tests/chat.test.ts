@@ -16,6 +16,9 @@ const openai = BUILTIN_MANIFESTS.find((manifest) => manifest.id === "openai") as
 const anthropicManifest = BUILTIN_MANIFESTS.find(
   (manifest) => manifest.id === "anthropic",
 ) as ProviderManifest;
+const cloudflare = BUILTIN_MANIFESTS.find(
+  (manifest) => manifest.id === "cloudflare-workers-ai",
+) as ProviderManifest;
 const pricing: Pricing = { input: 2.5, output: 15, cacheRead: 0.25 };
 const ANTHROPIC_SSE = [
   `event: message_start\ndata: {"type":"message_start","message":{"id":"msg_cache_1","usage":{"input_tokens":100,"cache_read_input_tokens":800,"cache_creation_input_tokens":20}}}\n\n`,
@@ -338,6 +341,61 @@ describe("failures", () => {
     expect(outcome.result.text).toBe("Part");
     expect(outcome.result.aborted).toBe(true);
     expect(bus.history()[0]?.stopReason).toBe("aborted");
+  });
+});
+
+describe("a provider with an account id", () => {
+  async function cloudflareContext(projectId?: string) {
+    const vault = new KeyVault({ storage: createMemoryStorage(), iterations: 1000 });
+    await vault.create(PASSPHRASE);
+    const view = await vault.addKey({
+      label: "cloudflare",
+      providerId: cloudflare.id,
+      secret: "cf-token-abcdefghijklmnop",
+      ...(projectId !== undefined ? { projectId } : {}),
+    });
+    return { vault, keyId: view.id };
+  }
+
+  it("builds the request URL from the account id in the key", async () => {
+    const { vault, keyId } = await cloudflareContext("abc123");
+    const urls: string[] = [];
+    const fetchImpl = (async (input: unknown) => {
+      urls.push(String(input));
+      return new Response(REPLAY_SSE, { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await sendChat({
+      vault,
+      keyId,
+      manifest: cloudflare,
+      model: cloudflare.defaultModel,
+      messages: [{ role: "user", content: "Hello" }],
+      fetchImpl,
+    });
+
+    expect(urls[0]).toBe("https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/chat/completions");
+  });
+
+  it("refuses the key without an account id", async () => {
+    const { vault, keyId } = await cloudflareContext();
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return new Response(REPLAY_SSE, { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await expect(
+      sendChat({
+        vault,
+        keyId,
+        manifest: cloudflare,
+        model: cloudflare.defaultModel,
+        messages: [{ role: "user", content: "Hello" }],
+        fetchImpl,
+      }),
+    ).rejects.toMatchObject({ code: "account_id_required" });
+    expect(calls).toBe(0);
   });
 });
 

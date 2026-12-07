@@ -15,6 +15,7 @@ import {
   budgetState,
   buildSystemPrompt,
   can,
+  POOL_PROVIDER_ID,
   ensureAccountRole,
   importVault,
   listAccounts,
@@ -30,6 +31,7 @@ import { ConnectionsPanel } from "../components/ConnectionsPanel";
 import { KeyPanel } from "../components/KeyPanel";
 import { RolesPanel } from "../components/RolesPanel";
 import { Shelf, type ShelfTab } from "../components/Shelf";
+import { SuperKeysPanel } from "../components/SuperKeysPanel";
 import { Inspector, type InspectTab } from "./workspace/Inspector";
 import { RoutePopover } from "./workspace/RoutePopover";
 import { SignedOutStage } from "./workspace/SignedOutStage";
@@ -187,8 +189,12 @@ export default function App() {
   );
   /** AS-01: a tool call needs a model that takes tools and a user who turned the agent on. */
   const activeToolNames = activeTools(agentSettings);
+  const poolToolsAllowed = selectedKey?.pool?.permissions.tools !== false;
   const toolsReady =
-    activeToolNames.length > 0 && manifest.abilities.tools && manifest.wireFormat === "openai-chat";
+    activeToolNames.length > 0 &&
+    poolToolsAllowed &&
+    manifest.abilities.tools &&
+    manifest.wireFormat === "openai-chat";
 
   /** CO-02: the day budget, the warning and the stop. */
   const budget = budgetState(spend.spentToday, settings.dailyBudgetUsd, spend.todayPricingKnown);
@@ -235,6 +241,25 @@ export default function App() {
     if (needsKey && providerKeys.length === 0) {
       return `Add a key for ${manifest.displayName}.`;
     }
+    if (selectedKey?.providerId === POOL_PROVIDER_ID) {
+      const pool = selectedKey.pool;
+      if (pool?.enabled === false) {
+        return "This super key is off. Turn it on in the Super keys tab.";
+      }
+      if ((pool?.members.length ?? 0) === 0) {
+        return "Add a member key to this super key.";
+      }
+      const poolExpiry = pool?.permissions.expiresAt;
+      if (poolExpiry !== null && poolExpiry !== undefined && Date.parse(poolExpiry) <= Date.now()) {
+        return "This super key has expired. Change its expiry date.";
+      }
+    }
+    if (
+      manifest.accountIdBaseUrl !== undefined &&
+      (selectedKey?.projectId?.trim().length ?? 0) === 0
+    ) {
+      return `Add the ${manifest.accountIdLabel ?? "account ID"} to the ${manifest.displayName} key.`;
+    }
     if (modelId.trim().length === 0) {
       return "Choose a model.";
     }
@@ -249,12 +274,16 @@ export default function App() {
     can(role, "chat.send") &&
     !budgetStop &&
     (!needsKey || (providerKeys.length > 0 && keyId.length > 0)) &&
+    (manifest.accountIdBaseUrl === undefined || (selectedKey?.projectId?.trim().length ?? 0) > 0) &&
     modelId.trim().length > 0 &&
     !customBaseBlocked &&
     !streaming;
 
   const { send, stop, decideApproval, onErrorAction, runArena } = useChatTurns({
     session,
+    storage,
+    role,
+    manifests: enabledManifests,
     needsKey,
     selectedKey,
     keys: providerKeys,
@@ -683,6 +712,15 @@ export default function App() {
           <KeyPanel
             vault={session.vault}
             username={session.username}
+            keys={keys}
+            manifests={enabledManifests}
+            onChanged={refreshKeys}
+            canManage={can(role, "keys.manage")}
+          />
+        }
+        pools={
+          <SuperKeysPanel
+            vault={session.vault}
             keys={keys}
             manifests={enabledManifests}
             onChanged={refreshKeys}

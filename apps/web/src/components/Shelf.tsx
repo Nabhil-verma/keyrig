@@ -5,10 +5,11 @@ import { Icon } from "./ui/Icon";
  * The setup drawer. The keys, the profile and the roles leave the main screen,
  * so the workspace keeps its width for the chat and the inspector.
  */
-export type ShelfTab = "keys" | "profile" | "roles";
+export type ShelfTab = "keys" | "pools" | "profile" | "roles";
 
 const TABS: ReadonlyArray<{ id: ShelfTab; label: string }> = [
   { id: "keys", label: "Keys" },
+  { id: "pools", label: "Super keys" },
   { id: "profile", label: "Profile" },
   { id: "roles", label: "Roles" },
 ];
@@ -19,11 +20,12 @@ interface ShelfProps {
   onTab: (tab: ShelfTab) => void;
   onClose: () => void;
   keys: ReactNode;
+  pools: ReactNode;
   profile: ReactNode;
   roles: ReactNode | null;
 }
 
-export function Shelf({ open, tab, onTab, onClose, keys, profile, roles }: ShelfProps) {
+export function Shelf({ open, tab, onTab, onClose, keys, pools, profile, roles }: ShelfProps) {
   useEffect(() => {
     if (!open) {
       return;
@@ -69,7 +71,9 @@ export function Shelf({ open, tab, onTab, onClose, keys, profile, roles }: Shelf
             <Icon name="plus" size={16} />
           </button>
         </header>
-        <div className="ws-shelf-body">{tab === "keys" ? keys : tab === "profile" ? profile : roles}</div>
+        <div className="ws-shelf-body">
+          {tab === "keys" ? keys : tab === "pools" ? pools : tab === "profile" ? profile : roles}
+        </div>
       </aside>
     </div>
   );
