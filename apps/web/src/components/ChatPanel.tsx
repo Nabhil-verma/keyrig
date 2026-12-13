@@ -19,6 +19,8 @@ interface ChatPanelProps {
   streaming: boolean;
   canSend: boolean;
   blockReason: string | null;
+  /** The fix for a blocked save: the user frees storage, then tries again. */
+  onRetryBlock?: () => void;
   onSend: (text: string) => void;
   onStop: () => void;
   onErrorAction: (action: string, message: UIMessage) => void;
@@ -93,6 +95,7 @@ export function ChatPanel({
   streaming,
   canSend,
   blockReason,
+  onRetryBlock,
   onSend,
   onStop,
   onErrorAction,
@@ -368,9 +371,14 @@ export function ChatPanel({
 
       <div className="ws-composer">
         {blockReason !== null ? (
-          <div className="ws-block">
+          <div className="ws-block" role="status">
             <Icon name="alert" size={13} />
             <span>{blockReason}</span>
+            {onRetryBlock !== undefined ? (
+              <button type="button" className="btn btn--quiet btn--sm ws-block-action" onClick={onRetryBlock}>
+                Try again
+              </button>
+            ) : null}
           </div>
         ) : null}
 

@@ -102,6 +102,7 @@ cp apps/web/.env.example apps/web/.env
 | ----------------------- | ------------------------------------------------------------------- |
 | `VITE_GOOGLE_CLIENT_ID` | Optional public client ID for the Google recovery email flow.       |
 | `VITE_GITHUB_CLIENT_ID` | Optional public client ID for the relayed GitHub device flow. It needs the hosted Worker. |
+| `GITHUB_CLIENT_ID` | The server client ID of the Worker GitHub relay. The relay refuses every call when it is empty. |
 
 WARNING: Never place a private key, a client secret or an API credential in an environment file.
 
@@ -195,7 +196,7 @@ Run the full test suite with one command:
 npm test
 ```
 
-The suite runs **621 tests in 65 files**. It replays recorded provider traffic. It needs no network and
+The suite runs **631 tests in 65 files**. It replays recorded provider traffic. It needs no network and
 no key. It covers the vault, the providers, the core, the guard prompt, the budget, the app stores, the
 tool sandbox, the backend and the offline shell.
 

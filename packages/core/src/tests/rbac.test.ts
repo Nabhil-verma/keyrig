@@ -42,10 +42,10 @@ describe("AC-01 the owner holds every permission key", () => {
     expect(can("member", "chat.send")).toBe(true);
     expect(can("member", "keys.manage")).toBe(true);
     expect(can("member", "roles.assign")).toBe(false);
-    expect(can("viewer", "chat.send")).toBe(true);
-    expect(can("viewer", "keys.manage")).toBe(true);
-    expect(can("viewer", "route.manage")).toBe(true);
-    expect(can("viewer", "arena.run")).toBe(true);
+    expect(can("viewer", "chat.send")).toBe(false);
+    expect(can("viewer", "keys.manage")).toBe(false);
+    expect(can("viewer", "route.manage")).toBe(false);
+    expect(can("viewer", "arena.run")).toBe(false);
     expect(can("viewer", "roles.assign")).toBe(false);
     expect(can(null, "chat.send")).toBe(false);
   });

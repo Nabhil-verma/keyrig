@@ -539,6 +539,12 @@
   font-size: 11.5px;
 }
 
+/* The one fix action of a blocked save sits at the end of the message. */
+.ws-block-action {
+  margin-left: auto;
+  flex: none;
+}
+
 .ws-menu {
   display: grid;
   gap: 2px;

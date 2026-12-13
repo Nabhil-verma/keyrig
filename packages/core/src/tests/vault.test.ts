@@ -1,6 +1,6 @@
 import { createMemoryStorage, createFullStorage, KeyrigError } from "@keyrig/shared";
 import { describe, expect, it } from "vitest";
-import { KeyVault, VAULT_STORAGE_KEY } from "../keys/vault";
+import { KeyVault, VAULT_GENERATION_KEY, VAULT_STORAGE_KEY } from "../keys/vault";
 
 const PASSPHRASE = "correct horse battery staple";
 const SECRET = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
@@ -254,6 +254,53 @@ describe("KS-04 safe key display", () => {
     ).rejects.toMatchObject({ code: "storage_write_failed" });
     storage.setItem = setItem;
     expect(vault.listKeys().map((key) => key.label)).toEqual(["keep"]);
+  });
+
+  it("puts the counter back when the blob write fails", async () => {
+    const { vault, storage } = await unlockedVault();
+    await vault.addKey({ label: "keep", providerId: "openai", secret: SECRET });
+    const generation = storage.getItem(VAULT_GENERATION_KEY);
+    const blob = storage.getItem(VAULT_STORAGE_KEY);
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (key === VAULT_STORAGE_KEY) {
+        throw new Error("full");
+      }
+      setItem(key, value);
+    };
+
+    await expect(
+      vault.addKey({ label: "new", providerId: "anthropic", secret: "sk-ant-api03-abcdefghijklmnopqrstu" }),
+    ).rejects.toMatchObject({ code: "storage_write_failed" });
+    storage.setItem = setItem;
+
+    // Storage holds the old blob with its own counter. Memory holds the old keys.
+    expect(storage.getItem(VAULT_GENERATION_KEY)).toBe(generation);
+    expect(storage.getItem(VAULT_STORAGE_KEY)).toBe(blob);
+    expect(vault.listKeys().map((key) => key.label)).toEqual(["keep"]);
+
+    await vault.addKey({ label: "new", providerId: "anthropic", secret: "sk-ant-api03-abcdefghijklmnopqrstu" });
+    const second = new KeyVault({ storage, iterations: 1000 });
+    await second.unlock(PASSPHRASE);
+    expect(second.listKeys().map((key) => key.label)).toEqual(["keep", "new"]);
+  });
+
+  it("refuses a stale write after another tab changed the vault", async () => {
+    const { vault, storage } = await unlockedVault();
+    await vault.addKey({ label: "first", providerId: "openai", secret: SECRET });
+
+    const other = new KeyVault({ storage, iterations: 1000 });
+    await other.unlock(PASSPHRASE);
+    await other.addKey({
+      label: "second",
+      providerId: "anthropic",
+      secret: "sk-ant-api03-abcdefghijklmnopqrstu",
+    });
+
+    await expect(
+      vault.addKey({ label: "stale", providerId: "openai", secret: "sk-proj-stale0123456789abcdefghij" }),
+    ).rejects.toMatchObject({ code: "vault_conflict" });
+    expect(vault.listKeys().map((key) => key.label)).toEqual(["first"]);
   });
 });
 

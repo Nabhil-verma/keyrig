@@ -102,6 +102,14 @@ function vaultCorrupt(): KeyrigError {
   });
 }
 
+function vaultWriteFailed(): KeyrigError {
+  return KeyrigError.fromCategory("invalid_request", {
+    code: "storage_write_failed",
+    message: "keyrig cannot save the key vault. The browser storage is full or blocked.",
+    action: "check_settings",
+  });
+}
+
 /** Only a record with every field is safe to load. A bad record is corruption. */
 function readKeyRecord(value: unknown): KeyRecord | null {
   if (value === null || typeof value !== "object") {
@@ -601,18 +609,32 @@ export class KeyVault {
       iv: toBase64(iv),
       ciphertext: toBase64(new Uint8Array(ciphertext)),
     };
+    // B8: move the counter first. A stale tab then sees the new value and stops
+    // before it can replace this blob. If the blob write fails, put the counter
+    // back, so storage and memory stay in step and another tab is not blocked.
+    const nextGeneration = storedGeneration + 1;
+    try {
+      this.#storage.setItem(VAULT_GENERATION_KEY, String(nextGeneration));
+    } catch {
+      throw vaultWriteFailed();
+    }
     try {
       this.#storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(createDocument(VAULT_SCHEMA_VERSION, blob)));
-      // Move the counter only after the blob is in storage.
-      this.#storage.setItem(VAULT_GENERATION_KEY, String(storedGeneration + 1));
-      this.#generation = storedGeneration + 1;
     } catch {
-      throw KeyrigError.fromCategory("invalid_request", {
-        code: "storage_write_failed",
-        message: "keyrig cannot save the key vault. The browser storage is full or blocked.",
-        action: "check_settings",
-      });
+      // Only this write may put the counter back. When another tab moved it,
+      // keep our value and let the next write stop at the conflict check.
+      try {
+        if (this.#readGeneration() === nextGeneration) {
+          this.#storage.setItem(VAULT_GENERATION_KEY, String(storedGeneration));
+        } else {
+          this.#generation = nextGeneration;
+        }
+      } catch {
+        this.#generation = nextGeneration;
+      }
+      throw vaultWriteFailed();
     }
+    this.#generation = nextGeneration;
   }
 
   #readGeneration(): number {

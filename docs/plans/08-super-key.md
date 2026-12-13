@@ -158,7 +158,7 @@ separate pool budget row. The member label and model on the answer are the sourc
 
 Done: `packages/core/src/tests/superKey.test.ts` has 12 tests for the vault record, the order,
 the failover, the cooldown, the permissions, the limits, the route metadata and the helper
-functions. The store tests add 2 more cases. The full suite has 621 tests in 65 files.
+functions. The store tests add 2 more cases. The full suite has 631 tests in 65 files.
 
 ## 9. Not in this plan
 

@@ -656,6 +656,7 @@ export default function App() {
               streaming={streaming}
               canSend={canSend}
               blockReason={blockReason}
+              {...(storageBlocked ? { onRetryBlock: spend.retryStorage } : {})}
               onSend={send}
               onStop={stop}
               onErrorAction={onErrorAction}

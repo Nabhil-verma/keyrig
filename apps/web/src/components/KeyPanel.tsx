@@ -247,7 +247,7 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
 
         {!canManage ? (
           <p className="callout" role="status">
-            <strong>This account cannot change keys.</strong> Sign out and sign in again to load its role.
+            <strong>This account cannot change keys.</strong> Ask an owner to change its role.
           </p>
         ) : null}
 
