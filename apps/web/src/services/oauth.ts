@@ -152,7 +152,7 @@ function relayMissing(): KeyrigError {
   });
 }
 
-async function postForm(path: string, body: Record<string, string>): Promise<unknown> {
+async function postForm(path: string, body: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -162,8 +162,12 @@ async function postForm(path: string, body: Record<string, string>): Promise<unk
         "content-type": "application/x-www-form-urlencoded",
       },
       body: new URLSearchParams(body).toString(),
+      ...(signal !== undefined ? { signal } : {}),
     });
   } catch {
+    if (signal?.aborted) {
+      throw KeyrigError.fromCategory("cancelled");
+    }
     throw KeyrigError.fromCategory("network", {
       code: "github_unreachable",
       message: "keyrig cannot reach GitHub. Check the network, then try again.",
@@ -185,6 +189,13 @@ async function postForm(path: string, body: Record<string, string>): Promise<unk
     });
   }
   if (!response.ok) {
+    if (response.status === 429) {
+      throw KeyrigError.fromCategory("rate_limit", {
+        code: "github_rate_limited",
+        message: relayMessage(answer) ?? "GitHub is busy. Wait a moment, then try again.",
+        action: "retry",
+      });
+    }
     throw KeyrigError.fromCategory("network", {
       code: "github_refused_request",
       message: relayMessage(answer) ?? "GitHub refused the request. Check the client id, then try again.",
@@ -211,6 +222,10 @@ export async function startGithubDevice(clientId: string): Promise<GithubDeviceS
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(KeyrigError.fromCategory("cancelled"));
+      return;
+    }
     const onAbort = (): void => {
       window.clearTimeout(timer);
       reject(KeyrigError.fromCategory("cancelled"));
@@ -234,12 +249,22 @@ export async function pollGithubToken(input: {
   const deadline = Date.now() + Math.max(60, input.expiresInSeconds) * 1000;
   let wait = Math.max(1, input.intervalSeconds);
   while (Date.now() < deadline) {
+    if (input.signal?.aborted) {
+      throw KeyrigError.fromCategory("cancelled");
+    }
     await sleep(wait * 1000, input.signal);
-    const body = await postForm(GITHUB_RELAY_TOKEN_PATH, {
-      client_id: input.clientId,
-      device_code: input.deviceCode,
-      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-    });
+    if (input.signal?.aborted) {
+      throw KeyrigError.fromCategory("cancelled");
+    }
+    const body = await postForm(
+      GITHUB_RELAY_TOKEN_PATH,
+      {
+        client_id: input.clientId,
+        device_code: input.deviceCode,
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      },
+      input.signal,
+    );
     const parsed = parseGithubToken(body);
     if (parsed.token !== null) {
       return parsed.token;

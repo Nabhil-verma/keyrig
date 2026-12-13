@@ -61,6 +61,10 @@
   gap: 8px;
 }
 
+.ws-top-keys {
+  display: none;
+}
+
 .ws-body {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr) 320px;
@@ -916,6 +920,20 @@
 }
 
 @media (max-width: 860px) {
+  .ws {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ws-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .ws-top-keys {
+    display: inline-flex;
+  }
+
   .ws-body {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -230,6 +230,31 @@ describe("KS-04 safe key display", () => {
     expect(JSON.stringify(view)).not.toContain(SECRET);
     expect(Object.keys(view)).not.toContain("secret");
   });
+
+  it("trims a pasted secret and keeps the last four characters", async () => {
+    const { vault } = await unlockedVault();
+    const view = await vault.addKey({
+      label: "work",
+      providerId: "openai",
+      secret: `  ${SECRET}\n`,
+    });
+    expect(view.last4).toBe(SECRET.slice(-4));
+    expect(vault.getSecret(view.id)).toBe(SECRET);
+  });
+
+  it("restores the memory when a storage write fails", async () => {
+    const { vault, storage } = await unlockedVault();
+    await vault.addKey({ label: "keep", providerId: "openai", secret: SECRET });
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = () => {
+      throw new Error("full");
+    };
+    await expect(
+      vault.addKey({ label: "new", providerId: "anthropic", secret: "sk-ant-api03-abcdefghijklmnopqrstu" }),
+    ).rejects.toMatchObject({ code: "storage_write_failed" });
+    storage.setItem = setItem;
+    expect(vault.listKeys().map((key) => key.label)).toEqual(["keep"]);
+  });
 });
 
 describe("KS-05 key tools", () => {

@@ -28,6 +28,7 @@ function memoryStore() {
   const requests = [];
   const votes = new Map();
   const requestVotes = new Map();
+  const signInFailures = new Map();
   return {
     accounts,
     sessions,
@@ -109,6 +110,27 @@ function memoryStore() {
       }
       requestVotes.set(`${username}|${requestId}`, { username, requestId, up, createdAt });
       return true;
+    },
+    async readSignInFailure(key) {
+      const row = signInFailures.get(key);
+      return row === undefined ? null : { ...row };
+    },
+    async recordSignInFailure({ key, now, windowMs, maximum, lockMs }) {
+      const current = signInFailures.get(key);
+      const entry =
+        current === undefined || now - current.first_at > windowMs
+          ? { key, count: 0, first_at: now, locked_until: 0 }
+          : current;
+      entry.count += 1;
+      if (entry.count >= maximum) {
+        entry.locked_until = now + lockMs;
+      }
+      signInFailures.set(key, entry);
+    },
+    async clearSignInFailures(keys) {
+      for (const key of keys) {
+        signInFailures.delete(key);
+      }
     },
     async saveVote(vote) {
       votes.set(`${vote.username}|${vote.toolId}`, { ...vote });

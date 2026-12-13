@@ -18,3 +18,7 @@ Use one word for one meaning. Add a word here before you use a new word in the U
 | checkpoint | A saved copy of the workspace before a change. | snapshot, backup |
 | tool | A function that the model can call. | action |
 | approval | A user decision that lets one tool call run. | permission |
+| hosted model | The optional model that keyrig pays for. It runs on the Worker. | free model |
+| shared account | The optional backend account for the marketplace and the feature requests. | login, profile |
+| role | A set of permission keys. | rank |
+| plan | A document for work that is not executed. | roadmap |

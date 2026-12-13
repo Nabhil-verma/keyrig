@@ -17,6 +17,7 @@ interface WorkspaceHeaderProps {
   onExport: () => void;
   onShareReceipt: () => void;
   onToggleTheme: () => void;
+  onOpenKeys: () => void;
   onSignOut: () => void;
 }
 
@@ -32,6 +33,7 @@ export function WorkspaceHeader({
   onExport,
   onShareReceipt,
   onToggleTheme,
+  onOpenKeys,
   onSignOut,
 }: WorkspaceHeaderProps) {
   return (
@@ -100,6 +102,15 @@ export function WorkspaceHeader({
           onClick={onShareReceipt}
         >
           <Icon name="share" size={15} />
+        </button>
+        <button
+          type="button"
+          className="icon-button ws-top-keys"
+          aria-label="Open the key vault"
+          title="Keys"
+          onClick={onOpenKeys}
+        >
+          <Icon name="key" size={15} />
         </button>
         <button
           type="button"

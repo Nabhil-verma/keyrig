@@ -14,7 +14,7 @@ import {
 } from "@keyrig/providers";
 import type { StorageLike } from "@keyrig/shared";
 import { readRoute, writeRoute } from "../../stores/routeStore";
-import { safeError } from "./chatTurnHelpers";
+import { safeError } from "../../lib/chatTurnHelpers";
 
 interface UseChatRouteOptions {
   storage: StorageLike;
@@ -51,7 +51,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
   );
   const pricing = catalogModel?.pricing;
   const providerKeys = keys.filter((key) => key.providerId === providerId);
-  const selectedKey = keys.find((key) => key.id === keyId);
+  const selectedKey = keys.find((key) => key.id === keyId && key.providerId === providerId);
   const isSuperKey = providerId === POOL_PROVIDER_ID;
   const accountBaseUrl = baseUrlForAccount(manifest, selectedKey?.projectId);
 
@@ -224,7 +224,10 @@ export function useChatRoute(options: UseChatRouteOptions) {
   const restoreRoute = (name: string, deviceKeys: KeyView[]): void => {
     const saved = readRoute(storage, name);
     const savedManifest = saved ? getManifest(manifests, saved.providerId) : undefined;
-    const savedKey = saved ? deviceKeys.find((key) => key.id === saved.keyId) : undefined;
+    const savedKey =
+      saved !== null && savedManifest !== undefined
+        ? deviceKeys.find((key) => key.id === saved.keyId && key.providerId === savedManifest.id)
+        : undefined;
     const first = manifests[0];
 
     setProviderModels([]);
@@ -245,6 +248,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
 
   const changeProvider = (next: string): void => {
     setProviderId(next);
+    setKeyId(keys.find((key) => key.providerId === next)?.id ?? "");
     applyManifest(getManifest(manifests, next));
   };
 

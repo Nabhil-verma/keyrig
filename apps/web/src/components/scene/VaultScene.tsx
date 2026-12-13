@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { shouldAnimateVaultScene, vaultScenePixelRatio } from "../lib/vaultScene";
-import { buildKeyModel } from "../lib/keyModel";
+import { shouldAnimateVaultScene, vaultScenePixelRatio } from "../../lib/vaultScene";
+import { buildKeyModel } from "../../lib/keyModel";
 
 /**
  * Backlog #10: the first-run and vault-unlock scene.

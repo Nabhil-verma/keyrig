@@ -254,8 +254,7 @@ What the workspace suite proved:
 - The arena sends one prompt to two models and moves the chosen answer to the chat.
 - Replace changes the last four characters. Delete removes the key after the confirmation.
 - Sign-out locks the workspace. A wrong password fails. The right password opens the saved keys.
-- A second account starts as a viewer without key or route access. The owner grants the member role.
-  The member then has the route access and the roles panel stays hidden.
+- A second account starts as a viewer. It can add a key and use the route. The Roles panel stays hidden.
 - A reload signs out and keeps the account and the vault.
 - No page overflows sideways at 390 px.
 

@@ -111,6 +111,10 @@ function readArenaResult(value: unknown): ArenaResult | null {
     inputTokens: numberOrNull(value.inputTokens) ?? 0,
     outputTokens: numberOrNull(value.outputTokens) ?? 0,
   };
+  const prompt = stringOrNull(value.prompt);
+  if (prompt !== null) {
+    result.prompt = prompt;
+  }
   const cachedTokens = numberOrNull(value.cachedTokens);
   if (cachedTokens !== null) {
     result.cachedTokens = cachedTokens;

@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { AuthPanel } from "../../components/AuthPanel";
-import { VaultScene } from "../../components/VaultScene";
+import { VaultScene } from "../../components/scene/VaultScene";
 import { Icon } from "../../components/ui/Icon";
 import { browserStorage } from "../../lib/storage";
 import { markVaultSceneSkipped, readVaultSceneSkipped } from "../../lib/vaultScene";

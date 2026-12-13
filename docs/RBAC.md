@@ -20,10 +20,10 @@ feature.
 
 | Key | The feature it controls | Owner | Admin | Member | Viewer |
 |---|---|---|---|---|---|
-| `chat.send` | Send a prompt and stop a stream. | Yes | Yes | Yes | No |
-| `keys.manage` | Add, replace and delete a key. | Yes | Yes | Yes | No |
-| `route.manage` | Choose the provider, the model, the key and the base URL. | Yes | Yes | Yes | No |
-| `arena.run` | Run one prompt on several models. | Yes | Yes | Yes | No |
+| `chat.send` | Send a prompt and stop a stream. | Yes | Yes | Yes | Yes |
+| `keys.manage` | Add, replace and delete a key. | Yes | Yes | Yes | Yes |
+| `route.manage` | Choose the provider, the model, the key and the base URL. | Yes | Yes | Yes | Yes |
+| `arena.run` | Run one prompt on several models. | Yes | Yes | Yes | Yes |
 | `roles.assign` | Grant and revoke a role. | Yes | Yes | No | No |
 
 ## Roles
@@ -33,17 +33,19 @@ feature.
 | Owner | 3 | Every permission key. Grants every role. Bypasses the rank rule. |
 | Admin | 2 | Every key except the owner grant. Grants the member and viewer roles. |
 | Member | 1 | Uses the product: chat, keys, route and arena. Cannot change a role. |
-| Viewer | 0 | Read only. Cannot send, add a key or change the route. |
+| Viewer | 0 | Uses the product: chat, keys, route and arena. Cannot change a role. A later account starts here. |
 
-The first account on the device becomes the owner. A later account starts as a viewer. An owner or an
-admin gives the later account a role.
+Member and viewer have the same product access. The viewer role is the default for a later account.
+
+The first account on the device becomes the owner. A later account starts as a viewer. A viewer can use
+the product. An owner or an admin can give the account another role.
 
 ## Rules
 
 | Rule | Meaning |
 |---|---|
 | AC-01 | The owner holds every permission key. A feature checks a key, not a role. |
-| AC-02 | An account without a role record has the viewer role. Least access is the default. |
+| AC-02 | An account without a role record has the viewer role. It can use the product and cannot change roles. |
 | AC-03 | The first account on the device becomes the owner. A later account starts as a viewer. |
 | AC-04 | A role change needs `roles.assign`. Nobody changes their own role. Only an owner grants the owner role. A grant stays below the rank of the person who grants it. |
 | AC-05 | The last owner keeps the owner role. |
@@ -73,7 +75,7 @@ One document holds the role of each account:
 |---|---|---|
 | `apps/web/src/app/WorkspaceScreen.tsx` | `chat.send` | The composer is disabled and shows a reason. |
 | `apps/web/src/app/WorkspaceScreen.tsx` | `arena.run` | The arena run button is disabled and shows a reason. |
-| `apps/web/src/components/KeyPanel.tsx` | `keys.manage` | The key fields and the buttons are disabled. |
+| `apps/web/src/components/KeyPanel.tsx` | `keys.manage` | The key fields and the buttons are disabled for an account without the key. |
 | `apps/web/src/components/ProfilePanel.tsx` | `route.manage` | The provider, model, key and base URL fields are disabled. |
 | `apps/web/src/components/RolesPanel.tsx` | `roles.assign` | The panel is hidden. |
 

@@ -8,6 +8,7 @@ import {
   readSpend,
   readSpendHistory,
   readSpendKnown,
+  spendWriteFailed,
   utcDay,
   type SpendDay,
 } from "../../stores/spendStore";
@@ -20,6 +21,7 @@ export function useSpendTracking(storage: StorageLike) {
   const [spentToday, setSpentToday] = useState(0);
   const [todayPricingKnown, setTodayPricingKnown] = useState(() => readSpendKnown(storage));
   const [spendDays, setSpendDays] = useState<SpendDay[]>(() => readSpendHistory(storage));
+  const [storageFailed, setStorageFailed] = useState(false);
   const [usage, setUsage] = useState<UsageEvent[]>([]);
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export function useSpendTracking(storage: StorageLike) {
         addPoolUsage(storage, event.poolId, event.costUsd, event.pricingKnown);
       }
       setSpentToday(addSpend(storage, event.costUsd, utcDay(), event.pricingKnown));
+      setStorageFailed(spendWriteFailed());
       setSpendDays(readSpendHistory(storage));
       setUsage((current) => [...current, event].slice(-20));
     });
@@ -47,6 +50,7 @@ export function useSpendTracking(storage: StorageLike) {
     setSessionPricingKnown(true);
     setSpentToday(readSpend(storage, utcDay()));
     setTodayPricingKnown(readSpendKnown(storage));
+    setStorageFailed(spendWriteFailed());
   }, [storage]);
 
   /** Sign-out drops the session cost and the request list. */
@@ -55,6 +59,7 @@ export function useSpendTracking(storage: StorageLike) {
     setSessionPricingKnown(true);
     setTodayPricingKnown(readSpendKnown(storage));
     setSpendDays(readSpendHistory(storage));
+    setStorageFailed(spendWriteFailed());
     setUsage([]);
   }, [storage]);
 
@@ -64,6 +69,7 @@ export function useSpendTracking(storage: StorageLike) {
     sessionPricingKnown,
     spentToday,
     todayPricingKnown,
+    storageFailed,
     spendDays,
     usage,
     beginSession,

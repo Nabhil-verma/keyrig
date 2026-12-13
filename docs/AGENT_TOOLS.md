@@ -127,8 +127,8 @@ approval before the first run (AS-01). An entry without a definition cannot be i
 
 ## The agent loop
 
-The loop lives in `packages/core/src/agent.ts`. It runs at most 8 steps. The limits are in
-`packages/core/src/tools.ts`:
+The loop lives in `packages/core/src/agent/agent.ts`. It runs at most 8 steps. The limits are in
+`packages/core/src/agent/tools.ts`:
 
 - 200,000 characters for one file;
 - 200 files and 1,000,000 characters for the workspace;
@@ -138,7 +138,7 @@ The loop lives in `packages/core/src/agent.ts`. It runs at most 8 steps. The lim
 ## The 3D scene (AS-04)
 
 The model sends scene data. keyrig renders it. The model never runs a renderer, so a scene cannot
-start code. The format is `keyrig.scene` version 1 in `packages/core/src/scene.ts`:
+start code. The format is `keyrig.scene` version 1 in `packages/core/src/chat/scene.ts`:
 
 - node types: `box`, `sphere`, `cylinder`, `cone`, `torus`, `plane`;
 - a colour is `#rrggbb`, a position is three numbers, a rotation is in radians;
