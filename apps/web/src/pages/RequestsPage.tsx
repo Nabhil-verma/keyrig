@@ -10,7 +10,7 @@ import {
   type FeatureRequestRow,
   type RequestStatus,
 } from "../services/backendClient";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 import {
   addLocalRequest,
   readLocalRequests,

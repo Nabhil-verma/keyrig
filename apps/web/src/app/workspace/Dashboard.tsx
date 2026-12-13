@@ -3,7 +3,7 @@ import type { KeyView, RoleId } from "@keyrig/core";
 import { formatUsd } from "@keyrig/providers";
 import { navigate } from "../router";
 import { Icon, type IconName } from "../../components/ui/Icon";
-import { browserStorage } from "../../lib/storage";
+import { browserStorage } from "../../lib/browserStorage";
 import {
   arenaRuns,
   greetingName,

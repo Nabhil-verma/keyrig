@@ -1,7 +1,7 @@
 import { redact } from "@keyrig/shared";
 import { formatUsd } from "@keyrig/providers";
 import type { StoredThread } from "../stores/threads";
-import type { UIMessage } from "./types";
+import type { UIMessage } from "./uiTypes";
 
 /**
  * One saved chat as Markdown. The export holds what the user saw: the prompt,

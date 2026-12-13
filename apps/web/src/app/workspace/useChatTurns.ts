@@ -14,7 +14,7 @@ import type { KeyrigErrorJSON, StorageLike } from "@keyrig/shared";
 import { expandContext } from "../../lib/composerTokens";
 import { createDeltaBuffer, type DeltaBuffer } from "../../lib/deltaBuffer";
 import { trimExchanges } from "../../lib/trimMessages";
-import { newId, type ArenaResult, type UIMessage } from "../../lib/types";
+import { newId, type ArenaResult, type UIMessage } from "../../lib/uiTypes";
 import { createToolRunTracker, retryMode } from "../../lib/turnRetry";
 import { runToolTurn } from "../../services/agentRun";
 import type { AccountConnections } from "../../stores/connections";

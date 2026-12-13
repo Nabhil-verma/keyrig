@@ -15,7 +15,7 @@ import {
   publishToolProblem,
   publishedFromTool,
 } from "../lib/marketplace";
-import { getToolRegistry } from "../stores/toolRegistry";
+import { getToolRegistry } from "../stores/toolStore";
 
 const OK = { acknowledged: true } as const;
 

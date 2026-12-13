@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { normalizeBudgetLimit } from "@keyrig/core";
 import { readStoredDocument, writeStoredDocument } from "@keyrig/shared";
 import { THEME_KEY, type Theme } from "../lib/theme";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 import { normalizeAutoLockMinutes } from "../lib/autoLock";
 
 /**

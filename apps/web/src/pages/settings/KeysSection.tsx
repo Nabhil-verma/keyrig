@@ -1,6 +1,6 @@
 import { KeyVault, accountStorage, listAccounts } from "@keyrig/core";
 import { Link } from "../../app/router";
-import { browserStorage } from "../../lib/storage";
+import { browserStorage } from "../../lib/browserStorage";
 import { Section } from "./Section";
 
 /**

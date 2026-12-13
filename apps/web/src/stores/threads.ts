@@ -1,6 +1,6 @@
 import type { AgentEvent, KeyrigScene } from "@keyrig/core";
 import { createId, readStoredDocument, writeStoredDocument, type StorageLike } from "@keyrig/shared";
-import type { ArenaResult, ArenaRun, UIMessage } from "../lib/types";
+import type { ArenaResult, ArenaRun, UIMessage } from "../lib/uiTypes";
 
 /**
  * AR-03 and AR-06: the saved chats of one account.

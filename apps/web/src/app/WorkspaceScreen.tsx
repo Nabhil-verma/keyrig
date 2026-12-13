@@ -47,12 +47,12 @@ import {
   threadPreview,
 } from "../stores/threads";
 import { activeTools, useAgentSettings } from "../stores/toolSettings";
-import { newId, type ArenaResult } from "../lib/types";
+import { newId, type ArenaResult } from "../lib/uiTypes";
 import { downloadText, fileSafeName, threadToMarkdown } from "../lib/threadExport";
 import { threadReceiptSvg } from "../lib/receipt";
 import { Icon } from "../components/ui/Icon";
 import { Workspace, type WorkspaceFile } from "../stores/workspace";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 import { shouldAutoLock } from "../lib/autoLock";
 import { safeError } from "../lib/chatTurnHelpers";
 import { useChatRoute } from "./workspace/useChatRoute";

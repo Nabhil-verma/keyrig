@@ -158,7 +158,7 @@ Each store saves one record in this browser. Each record has a schema version
 |---|---|
 | `settings.ts` | The theme, motion, density, budget, auto-lock and guard-prompt settings. It is also the `useSettings` hook. |
 | `toolSettings.ts` | The agent tool switches and the risk acknowledgement. |
-| `toolRegistry.ts` | The tool records of this device: the user tools and the copies of the built-in tools. |
+| `toolStore.ts` | The tool records of this device: the user tools and the copies of the built-in tools. |
 | `routeStore.ts` | The route: the provider, the model and the key for each mode. |
 | `connections.ts` | The account links: the recovery address, the GitHub repository and the commit rule. |
 | `connectors.ts` | The MCP servers that the user added. |
@@ -202,10 +202,10 @@ These files are pure helpers. They save nothing and they render nothing.
 | `pendingPrompt.ts` | Hand one prompt from the settings page to the composer. |
 | `threadExport.ts` | One thread as Markdown, and the download helper. |
 | `receipt.ts` | The totals of a thread and its SVG receipt card. |
-| `storage.ts` | Check `localStorage` and fall back to memory storage. |
+| `browserStorage.ts` | Check `localStorage` and fall back to memory storage. |
 | `trimMessages.ts` | Drop the oldest exchanges of a long chat and keep the failed turn (ER-04). |
 | `turnRetry.ts` | The retry mode and the tool-run record of one turn (PV-08, PV-09). |
-| `types.ts` | The `UIMessage` and `ArenaResult` types and `newId`. |
+| `uiTypes.ts` | The `UIMessage` and `ArenaResult` types and `newId`. |
 | `vaultScene.ts` | The pure layout and animation values for the vault scene. |
 
 `csp.test.ts` and `offline.test.ts` are checks of the build files. They have no
