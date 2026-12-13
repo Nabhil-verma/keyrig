@@ -46,6 +46,55 @@ apps/web  ->  core  ->  providers  ->  shared
 `node tools/check-layers.mjs` reads each import. It fails on an import that goes
 up a layer. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Folder purpose
+
+This is the short list. A new person can find a folder here in one step. Generated folders such as
+`dist/` and `node_modules/` are not listed.
+
+| Folder | Purpose |
+|---|---|
+| `apps/` | The app packages. |
+| `apps/web/` | The browser app package: the Vite config, the HTML shell and the public files. |
+| `apps/web/public/` | Static files that ship as they are: brand marks, fonts and the manifest. |
+| `apps/web/public/brand/` | The keyrig brand SVGs and the social card. |
+| `apps/web/public/fonts/` | The bundled Inter and JetBrains Mono files. |
+| `apps/web/src/` | The app source root and the Vite type declarations. |
+| `apps/web/src/app/` | The shell: the entry, the routes, the page host and the workspace screen. |
+| `apps/web/src/app/workspace/` | One large part of the workspace screen in each file. |
+| `apps/web/src/pages/` | The six public pages. |
+| `apps/web/src/pages/settings/` | One settings section in each file. |
+| `apps/web/src/components/` | Workspace panels, cards and drawers. |
+| `apps/web/src/components/scene/` | The three.js renderers that load on demand. |
+| `apps/web/src/components/ui/` | Brand marks, the lockup and the icon set. |
+| `apps/web/src/stores/` | Records that this browser saves. |
+| `apps/web/src/services/` | Calls that leave the app: agent, MCP, OAuth, backend and worker. |
+| `apps/web/src/lib/` | Pure helpers with no saved state. |
+| `apps/web/src/styles/` | The design tokens, the public page styles and the workspace styles. |
+| `packages/` | The workspace packages. |
+| `packages/shared/src/` | Errors, redaction, schema, storage, the publish scan and the backend allowlist. |
+| `packages/shared/src/tests/` | Tests for the shared layer. |
+| `packages/providers/src/` | The provider layer root. |
+| `packages/providers/src/adapters/` | One wire format for each provider. |
+| `packages/providers/src/catalog/` | The model catalog, the prices, the model list and the bundled copy. |
+| `packages/providers/src/manifests/` | The provider manifests and the named rules. |
+| `packages/providers/src/wire/` | The request, the stream, the SSE reader, the types and the error classification. |
+| `packages/providers/src/tests/` | Tests for the provider layer. |
+| `packages/providers/src/tests/fixtures/` | Recorded provider traffic for tests with no network. |
+| `packages/core/src/` | The core layer root. |
+| `packages/core/src/agent/` | The agent loop, the tools, the prompt, the sandbox and the GitHub commit. |
+| `packages/core/src/chat/` | The chat turn, the model list, the usage, the budget and the scene schema. |
+| `packages/core/src/identity/` | The accounts, the identity and the roles. |
+| `packages/core/src/keys/` | The encrypted key vault and the super key. |
+| `packages/core/src/tests/` | Tests for the core layer. |
+| `e2e/` | The Playwright browser tests. |
+| `sites-preview/` | The optional Worker: the static host, the hosted model, the backend and the GitHub relay. |
+| `tools/` | The layer check and the two local test servers. |
+| `docs/` | The current product documents. |
+| `docs/archive/` | Dated records that are no longer current. |
+| `docs/design/` | Design records. |
+| `docs/plans/` | One plan for each item that is not executed. |
+| `docs/assets-large/` | Two large design images. No page loads them. |
+
 ## The web app (apps/web/src)
 
 Each folder has one role. Each web test file sits next to the file that it tests.
