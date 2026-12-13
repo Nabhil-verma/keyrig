@@ -260,6 +260,29 @@ Link and text fixes in the same group:
 | `npm run build` | Pass. 570 modules, 5.38 s. Exit 0. |
 | Markdown link scan | Pass. 0 broken links in the repository. |
 
+## Phase 4 group 2 result
+
+Date: 2026-12-13
+
+| Change | Commit |
+|---|---|
+| Rename `apps/web/src/stores/toolRegistry.ts` to `toolStore.ts`. | `c002663` |
+| Rename `apps/web/src/lib/storage.ts` to `browserStorage.ts`. | `c002663` |
+| Rename `apps/web/src/lib/types.ts` to `uiTypes.ts`. | `c002663` |
+| Update every import and the three `docs/MAP.md` rows. | `c002663` |
+| Add one purpose line for each folder to `docs/MAP.md`. | `ff79aca` |
+
+Checks after the rename:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass. Exit 0. |
+| `npm run check:layers` | Pass. 199 files. Exit 0. |
+| `npm test` | Pass. 65 files, 631 tests, 34.38 s. Exit 0. |
+| `npm run build` | Pass. 570 modules, 2.81 s. Exit 0. |
+| `git diff --check` | Pass. Exit 0. |
+| Markdown link scan | Pass. 0 broken links. Exit 0. |
+
 ## Phase status
 
 | Phase | State |
@@ -268,8 +291,8 @@ Link and text fixes in the same group:
 | Phase 1 read | Done. `DOC_MAP.md` written. |
 | Phase 2 understand | Done. Diagram added to `docs/ARCHITECTURE.md`. |
 | Phase 3 plan | Done. `REORG_PLAN.md` written. |
-| Phase 4 organise | Group 1 done. Group 2 waits for owner approval. |
+| Phase 4 organise | Done. Group 1 and group 2 are committed. |
 | Phase 5 bug check | Not started. |
 | Phase 6 performance | Not started. |
 
-The next step is Phase 4 group 2: the code file renames and the remaining document alignment.
+The next step is Phase 5: the bug check. It writes `BUGS.md` and does not change code.
