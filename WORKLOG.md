@@ -1,0 +1,275 @@
+# WORKLOG — keyrig audit and reorganisation
+
+Owner: Nabhil
+Lead: Buffy Chan
+Start date: 2026-12-13
+Branch: `chore/audit-reorg`
+Scope: the git repository `keyrig code/`. The parent folder holds reference material only.
+
+Method rule: read the goal, choose one method, run the check, write the result. Use the methods in
+`AGENTS.md` and `docs/` first.
+
+---
+
+## Phase 0 — safe start
+
+### Goal
+
+Start from a known-good branch. Record the baseline. A failure at this point is a known failure.
+
+### Method
+
+1. Read the git state.
+2. Create the branch `chore/audit-reorg`.
+3. Run `npm install`.
+4. Run `check:layers`, `typecheck`, `lint`, `test`, and `build`.
+5. Save each exit code.
+
+### Result
+
+| Item | Result |
+|---|---|
+| Repository | `keyrig code/` |
+| Branch before | `feat/hero-key-plate` at `9d2f245` |
+| Working tree before | Clean. No commit was necessary. |
+| Branch after | `chore/audit-reorg` |
+| Node | v24.21.0 |
+| npm | 12.2.3 |
+| `npm install` | `up to date in 4s`, exit 0 |
+
+### Baseline checks
+
+| Check | Result | Evidence |
+|---|---|---|
+| `npm run check:layers` | Pass | `check-layers: 199 files follow the layer order.` Exit 0. |
+| `npm run typecheck` | Pass | Exit 0. The layer check also ran. |
+| `npm run lint` | Pass | `Found 0 warnings and 0 errors.` 233 files. Exit 0. |
+| `npm test` | Pass | 65 test files, 631 tests, 19.95 s. Exit 0. |
+| `npm run build` | Pass | 570 modules, 6.91 s. Exit 0. |
+
+### Build sizes at baseline
+
+| File | Size | Gzip |
+|---|---:|---:|
+| `dist/assets/index-C8NYS0DF.js` | 156.51 kB | 45.81 kB |
+| `dist/assets/react-D4cM1eUr.js` | 210.54 kB | 65.69 kB |
+| `dist/assets/motion-Bbt5X_Nu.js` | 166.29 kB | 55.77 kB |
+| `dist/assets/three-akgfRbgm.js` | 742.73 kB | 187.44 kB |
+| `dist/assets/WorkspaceScreen-Cg60Hj6d.js` | 140.12 kB | 40.36 kB |
+| `dist/assets/index-CjejYE_r.css` | 95.42 kB | 17.62 kB |
+
+### Known failures
+
+None. All five checks pass at the start.
+
+The raw log is at `/tmp/keyrig-baseline.log`. It is a temporary file, not a repository file.
+
+---
+
+## Phase 1 — read the documents
+
+### Goal
+
+Read every keyrig document. Record its purpose, its state and its links.
+
+### Method
+
+1. List each Markdown file in the repository.
+2. Read each file.
+3. Compare the statements with the code and the baseline.
+4. Write `DOC_MAP.md`.
+
+### Result
+
+| Item | Count |
+|---|---:|
+| Markdown files in the repository | 31 |
+| Lines across those files | 6,111 |
+| Document map | `DOC_MAP.md` |
+
+Read in full: every Markdown file in `keyrig code/`. Also read `../AGENTS.md`, `../GEMINI.md`,
+`../KEYRIG_REFERENCE_SPEC.md`, and the logo kit README.
+
+Not read in full: the third-party reference folders `agetn/agent-skills-main/` and
+`reference code/rea-main/`. They hold more than 450 Markdown files. They are reference libraries,
+not keyrig product documents. `DOC_MAP.md` records them as external and out of scope.
+
+### Main findings
+
+1. The README test count is current: 631 tests in 65 files.
+2. `docs/AUDIT.md`, `docs/plans/04-release-docs-ci.md` and `docs/plans/05-verification-backlog.md`
+   still show 614 tests in 64 files. This is stale text.
+3. `docs/RBAC.md` links to `packages/core/src/rbac.ts`. The file is at
+   `packages/core/src/identity/rbac.ts`.
+4. `packages/providers/README.md` names `src/builtins.ts` and `src/rules.ts`. The files are under
+   `src/manifests/`.
+5. `docs/plans/01-windows-desktop.md` still calls WD-04 a conflict and names D-07 for the desktop
+   shell. `docs/DECISIONS.md` records D-18 for the shell and D-19 for the marketplace.
+6. `docs/MAP.md` lists 11 end-to-end specs. The folder holds 12. `probe.spec.ts` is missing.
+7. `docs/MAP.md` does not describe `docs/BRAND.md`, `CONNECTIONS.md`, `DECISIONS.md`,
+   `INSPIRED_BY.md`, `RBAC.md`, `AGENT_TOOLS.md`, the Windows documents, `plans/`, `superpowers/`
+   and `assets-large/`.
+
+---
+
+## Phase 2 — understand the code
+
+### Goal
+
+Map each package and the data flow. Find dead files, duplicate code, unclear names, files in the
+wrong place and broken document links.
+
+### Method
+
+1. Read each package entry point and each `package.json`.
+2. Read the chat, provider, vault and agent paths.
+3. Run a read-only import scan. Count inbound imports for each source file.
+4. Hash each file. Find byte-identical copies.
+5. Check each relative Markdown link.
+6. Compare the file tree with `docs/MAP.md`.
+
+### Package map
+
+| Package | Job | Entry point | Imports |
+|---|---|---|---|
+| `packages/shared` | Error shape, redaction, schema, storage, publish scan, backend allowlist | `src/index.ts` | No workspace package |
+| `packages/providers` | Manifests, catalog, prices, rules, adapters, stream, error classification | `src/index.ts` | `shared` |
+| `packages/core` | Vault, accounts, roles, super key, chat turn, budget, usage, agent, tools | `src/index.ts` | `shared`, `providers` |
+| `apps/web` | React shell, pages, workspace, stores, services, styles | `index.html` -> `src/app/main.tsx` -> `src/app/Site.tsx` | All three packages |
+| `sites-preview` | Optional Worker: static host, hosted model, backend, GitHub relay | `worker.mjs` | Outside the four layers |
+| `tools` | Layer check and two local test servers | `check-layers.mjs`, `fake-provider.mjs`, `fake-mcp.mjs` | Node scripts |
+
+### Data flow
+
+```text
+composer
+  -> useChatTurns
+  -> core sendChat
+  -> provider manifest rule
+  -> adapter (OpenAI / Anthropic / Ollama)
+  -> fetch (or the hosted Worker)
+  -> stream deltas
+  -> usage event + cost estimate
+  -> ChatPanel provenance chips
+```
+
+The agent path adds the approval card and the tool runner:
+
+```text
+user prompt
+  -> core agent loop
+  -> model tool call
+  -> schema and path check
+  -> approval card
+  -> browser tool, scene, MCP or GitHub call
+  -> tool result returns to the model
+  -> at most 8 steps
+```
+
+### Findings
+
+| Type | Finding | Evidence |
+|---|---|---|
+| Dead files | None in product source. The scan found only build and test config files with no inbound import. | Import scan |
+| Exact duplicates | None in the repository. | SHA-256 scan |
+| Duplicate documents | Three Windows plans: `docs/WINDOWS_APP.md`, `docs/WINDOWS_APP_PLAN.md`, `reference code/keyrig-windows-app-plan.md`. | File comparison |
+| Duplicate rule sets | `.agent/rules/` and `.agents/rules/` hold the same nine files, byte for byte. | SHA-256 scan |
+| Broken links | `docs/RBAC.md` links twice to `packages/core/src/rbac.ts`. | Link scan |
+| Old paths | `packages/providers/README.md`: `src/builtins.ts`, `src/rules.ts`. `docs/superpowers/specs/...`: `packages/providers/src/builtins.ts`. | Code search |
+| Unclear names | Two `toolRegistry.ts` files with different jobs. Two `storage.ts` files with different jobs. `apps/web/src/lib/types.ts` is a generic name. | File tree |
+| Wrong place | `docs/superpowers/specs/` holds a keyrig design document under a third-party skill name. | File tree |
+| Missing from map | `e2e/probe.spec.ts`; several docs under `docs/`. | `docs/MAP.md` comparison |
+
+The import scan checked 219 code files. It found no source file that nothing imports.
+
+---
+
+## Conflicts
+
+The rule says: do not choose between two documents. Record the conflict and ask.
+
+| ID | Conflict | Evidence | Effect |
+|---|---|---|---|
+| C-01 | Sentence length has three rules: 30 words in the workspace `AGENTS.md`, 20 words in the repository `AGENTS.md`, and 20 for an instruction plus 25 for a description in `docs/STYLE.md`. | `../AGENTS.md`; `AGENTS.md`; `docs/STYLE.md` | A writer cannot know which limit applies. |
+| C-02 | The project folder is not defined. The workspace holds the git repository, two reference code folders, a UI reference folder and agent state. | Workspace root | A move can touch files outside the product repository. |
+| C-03 | Two Windows plans disagree in name only: D-07 and D-18 for the desktop shell, and M-A and M-B for the marketplace. `DECISIONS.md` settles both. The older plan text does not. | `docs/DECISIONS.md`; `docs/plans/01-windows-desktop.md`; `docs/WINDOWS_APP_PLAN.md` | A reader can follow the old decision. |
+
+Owner answers are in the section below. C-01, C-02 and C-03 are resolved.
+
+## Gaps
+
+| ID | Gap | Evidence |
+|---|---|---|
+| G-01 | `docs/MAP.md` omits 11 of the 12 end-to-end specs. | `docs/MAP.md`; `e2e/` |
+| G-02 | `docs/MAP.md` does not describe several documents and two document folders. | `docs/MAP.md`; `docs/` |
+| G-03 | `docs/RBAC.md` has two broken code links. | `docs/RBAC.md` lines 9 and 86 |
+| G-04 | `packages/providers/README.md` names old file paths. | `packages/providers/README.md` lines 5 and 9 |
+| G-05 | The hosted-model design names an old manifest path. | `docs/superpowers/specs/2026-10-29-keyrig-hosted-model-design.md` line 130 |
+| G-06 | Three documents show 614 tests in 64 files. The current run has 631 tests in 65 files. | `docs/AUDIT.md`; `docs/plans/04`; `docs/plans/05` |
+| G-07 | The Windows plan calls WD-04 a conflict and names D-07 for the shell. D-18 and D-19 settle both. | `docs/plans/01-windows-desktop.md` |
+| G-08 | The parent `AGENTS.md` and the repository `AGENTS.md` differ: sentence limit, scene folder row, WebGL line, agent names. | `diff ../AGENTS.md AGENTS.md` |
+
+---
+
+## Owner answers (2026-12-13)
+
+| ID | Answer |
+|---|---|
+| C-01 | Use 20 words or fewer for an instruction. Use 25 words or fewer for a description. |
+| C-02 | The project folder is the whole workspace. |
+| C-03 | `docs/DECISIONS.md` wins: D-18 for the desktop shell and D-19 for the marketplace. |
+
+## Phase 3 result
+
+`REORG_PLAN.md` is written at the workspace root. It holds the target tree, the move table, the
+naming rules, the risks and the order of work.
+
+## Phase 4 group 1 result
+
+Date: 2026-12-13
+
+| Move | Result |
+|---|---|
+| `keyrig-dev.log` | Moved to `_archive/logs/keyrig-dev.log`. |
+| `reference code/keyrig-windows-app-plan.md` | Moved to `_archive/duplicates/`. |
+| `agetn/agent-skills-main/` | Moved to `_archive/third-party/`. |
+| `reference code/rea-main/` | Moved to `references/rea-main/`. |
+| `UI reference/` | Moved to `references/ui/`. |
+| `reference code/freellmapi-main/` | Moved to `references/freellmapi-main/` after the lock cleared. |
+| `docs/WINDOWS_APP.md` | Moved to `docs/archive/WINDOWS_APP.md`. |
+| `docs/AUDIT.md` | Moved to `docs/archive/AUDIT-2026-12-06.md`. |
+| `docs/superpowers/specs/...` | Moved to `docs/design/...`. |
+
+Link and text fixes in the same group:
+
+1. `README.md` and `docs/plans/` now point to the archived audit.
+2. `docs/plans/01` now uses D-18 and D-19.
+3. `docs/RBAC.md` now points to `packages/core/src/identity/rbac.ts`.
+4. `packages/providers/README.md` and the hosted design now use the real manifest path.
+5. `docs/MAP.md` now lists the probe spec and the document folders.
+6. Both `AGENTS.md` files now use the 20/25 word rule.
+
+## Check after group 1 (2026-12-13)
+
+| Check | Result |
+|---|---|
+| `git diff --check` | Pass. Exit 0. |
+| `npm run typecheck` | Pass. Exit 0. |
+| `npm run check:layers` | Pass. 199 files. Exit 0. |
+| `npm test` | Pass. 65 files, 631 tests, 36.20 s. Exit 0. |
+| `npm run build` | Pass. 570 modules, 5.38 s. Exit 0. |
+| Markdown link scan | Pass. 0 broken links in the repository. |
+
+## Phase status
+
+| Phase | State |
+|---|---|
+| Phase 0 safe start | Done. All baseline checks pass. |
+| Phase 1 read | Done. `DOC_MAP.md` written. |
+| Phase 2 understand | Done. Diagram added to `docs/ARCHITECTURE.md`. |
+| Phase 3 plan | Done. `REORG_PLAN.md` written. |
+| Phase 4 organise | Group 1 done. Group 2 waits for owner approval. |
+| Phase 5 bug check | Not started. |
+| Phase 6 performance | Not started. |
+
+The next step is Phase 4 group 2: the code file renames and the remaining document alignment.

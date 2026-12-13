@@ -6,7 +6,7 @@ owner role holds every key.
 In local mode, the role records stay on this device. keyrig has no server in local mode, so the records
 live in browser storage with the accounts. The optional backend on freebuff can also store an account and
 its role (D-07). This file describes the keys, the roles and the rules. The code is in
-[packages/core/src/rbac.ts](../packages/core/src/rbac.ts).
+[packages/core/src/identity/rbac.ts](../packages/core/src/identity/rbac.ts).
 
 Phase 3 adds the shared account. The same four role names apply on the backend, and the owner or an
 admin reads the list at `GET /api/backend/roles` and changes a role at `POST /api/backend/roles`. The
@@ -83,7 +83,7 @@ when the actor has no `roles.assign` key or breaks a rule.
 ## Add or rename a key
 
 1. Change `PERMISSION_KEYS`, `PERMISSION_FEATURES` and `ROLE_PERMISSIONS` in
-   [packages/core/src/rbac.ts](../packages/core/src/rbac.ts).
+   [packages/core/src/identity/rbac.ts](../packages/core/src/identity/rbac.ts).
 2. Change the gate that uses the key.
 3. Add or update the test in `packages/core/src/tests/rbac.test.ts`.
 4. Update this file.

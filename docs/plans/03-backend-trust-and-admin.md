@@ -2,7 +2,7 @@
 
 State: partial
 Date: 2026-12-06
-Sources: `docs/DECISIONS.md` D-07, `docs/SECURITY.md`, `docs/WINDOWS_APP_PLAN.md` section 8, `reference code/keyrig-windows-app-plan.md` section 8
+Sources: `docs/DECISIONS.md` D-07, `docs/SECURITY.md`, `docs/WINDOWS_APP_PLAN.md` section 8
 Rules: PR-01, PR-05, MC-05, MC-06, D-07
 
 ---

@@ -299,17 +299,21 @@ package.
 | A provider | `packages/providers/src/manifests/builtins.ts` | Add one adapter if the wire format is new |
 | A tool | `packages/core/src/agent/toolDefinition.ts` | `toolCatalog.ts` and the test |
 | A rule for every layer | `packages/shared/src/` | Nothing |
+| A dated record | `docs/archive/` | This file |
+| A design record | `docs/design/` | This file |
 | A check of the repository | `tools/` | `package.json` |
 
 ## The other folders
 
 | Path | What it holds |
 |---|---|
-| `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab and worker-network. |
+| `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab, worker-network and probe. |
 | `sites-preview/` | The Worker for the Freebuff Sites preview: the static host, the hosted model, the optional backend (`backend.mjs`) and the GitHub relay (`githubRelay.mjs`). |
 | `tools/check-layers.mjs` | The layer check (AR-01). |
 | `tools/fake-provider.mjs` | The local provider for a test with no key. Port 8788. |
 | `tools/fake-mcp.mjs` | The local MCP server for a test. Port 8789. |
 | `tools/make-og-card.mjs` | Draw `public/brand/og-card.png` with no dependency. |
-| `docs/` | The architecture, this map, the product rules, the security and data table, the style, the glossary, the test plan and the audit. |
+| `docs/` | Current documents: architecture, map, product rules, security, style, glossary, test plan, brand, connections, decisions, roles, agent tools and the Windows plans. |
+| `docs/archive/` | Dated records: the audit from 2026-12-06 and the old desktop note. |
+| `docs/design/` | Design records: the hosted model design. |
 | `docs/plans/` | One plan for each item that is not executed. Start at `docs/plans/README.md`. |

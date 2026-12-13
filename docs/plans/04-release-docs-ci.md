@@ -49,7 +49,7 @@ All 15 files were restored from git HEAD on 2026-12-06. The table records the up
 | `docs/BRAND.md` | Fix `apps/web/src/ui/` to `apps/web/src/components/ui/`. |
 | `docs/INSPIRED_BY.md` | No change. |
 | `docs/DECISIONS.md` | Add D-18 for the desktop shell. Record the marketplace answer (M-B in D-19) and the new providers (D-21). |
-| `docs/WINDOWS_APP.md` | Keep as the desktop plan. Move the live plan to `docs/plans/01-windows-desktop.md`. |
+| `docs/archive/WINDOWS_APP.md` | Archived. The live plan is `docs/plans/01-windows-desktop.md`. |
 | `docs/WINDOWS_APP_PLAN.md` | Keep as the master plan. The owner checklist is partly marked. Three decisions are still open. |
 
 ## 4. Docs to write
@@ -65,9 +65,9 @@ All 15 files were restored from git HEAD on 2026-12-06. The table records the up
 
 ## 5. Repository hygiene
 
-Fix these items from `docs/AUDIT.md` section 7 before a release.
+Fix these items from `docs/archive/AUDIT-2026-12-06.md` section 7 before a release.
 
-1. (Done) Remove the merge markers from `README.md`. Keep one test paragraph. State the current count: 614 tests in 64 files.
+1. (Done) Remove the merge markers from `README.md`. Keep one test paragraph. State the current count: 631 tests in 65 files.
 2. (Done) Restore and update the docs.
 3. (Done) Update `AGENTS.md`:
    - Remove budgets, MCP and the coding agent from the "not built" list.

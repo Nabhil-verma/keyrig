@@ -272,7 +272,8 @@ Follow these contribution guidelines:
 | [docs/CONNECTIONS.md](docs/CONNECTIONS.md)     | Google account recovery and GitHub device-flow integration.             |
 | [docs/DECISIONS.md](docs/DECISIONS.md)         | Architecture decision records and product rationale.                    |
 | [docs/INSPIRED_BY.md](docs/INSPIRED_BY.md)     | Open-source inspirations for keyrig.                                    |
-| [docs/AUDIT.md](docs/AUDIT.md)                 | Repository audit and current state.                                     |
+| [docs/archive/](docs/archive/)                 | Dated records. The audit from 2026-12-06 and the old desktop note.      |
+| [docs/design/](docs/design/)                   | Design records, such as the hosted model design.                        |
 | [docs/plans/](docs/plans/)                     | Plans that are not executed.                                            |
 
 ---
