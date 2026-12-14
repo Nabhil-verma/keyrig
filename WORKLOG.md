@@ -374,3 +374,94 @@ motion work from about 106 to 16 to 27.
 | Phase 6 performance | Done. The chat render is measured and improved. |
 
 The performance work is recorded above. The next step needs the owner review.
+
+---
+
+# UI revamp — `feat/ui-revamp`
+
+One entry per step: goal, method, check, result.
+
+## UI-0 — Safe start (Phase 0)
+
+**Goal.** Start from a clean, known state. Record the baseline. Capture every page.
+
+**Method.**
+- Branch `feat/ui-revamp` from `chore/audit-reorg`.
+- Commit the uncommitted Phase 5/6 work as `8fbb532` ("Add the Phase 5 audit and the chat render fix").
+- Run `npm install`, `npm run check:layers`, `npm run typecheck`, `npm run lint`, `npm test`,
+  `npm run build`.
+- Run the app on `127.0.0.1:5199` against the fake provider (`8788`) and fake MCP (`8789`).
+- Capture public pages at 1440 × 1000 and app pages after sign-up, a key, a chat and an arena run.
+- Use a temporary Playwright spec. Remove it when the shots are done.
+
+**Check.**
+
+| Check | Result |
+|---|---|
+| `check:layers` | Pass, 199 files |
+| `typecheck` | Pass |
+| `lint` | Pass, 0 warnings, 0 errors |
+| `test` | Pass, 631 tests in 65 files |
+| `build` | Pass, 570 modules, 4.75 s |
+| Screenshots | 20 files in `docs/assets-ui/before/` |
+
+The app screenshot pass failed once after the chat step: the arena model checkbox was absent.
+The fix was to use the fake provider's manual model list. The rerun passed in 56 s. All 20 shots
+exist. The temporary spec and `test-results/` were removed before Phase 3.
+
+**Result.** Baseline is green. Branch and commit are recorded. No product code changed.
+
+## UI-1 — Read and audit (Phase 1)
+
+**Goal.** Find what is messy, what is duplicated and what must keep working.
+
+**Method.**
+- Read `AGENTS.md`, `docs/PRODUCT_RULES.md`, `docs/STYLE.md`, `docs/MAP.md`, `BUGS.md` and the
+  UI code in `apps/web`.
+- Map every route, app view, panel, settings section and store.
+- Count the CSS sizes and colors. List the duplicate settings surfaces.
+- Compare the screenshots with the stated rules.
+
+**Check.**
+- `font-size` values: 23 unique pixel sizes.
+- Raw hex colors: 32 unique values.
+- CSS: 3 files, 7,068 lines.
+- Focus rules: 4 `:focus-visible`, 4 `outline: none`.
+- Reduced motion: 3 CSS blocks plus `MotionConfig`.
+- `.ws-top-keys` is hidden on a wide screen (`styles/workspace.css:64`).
+- `/app` is the only app path (`router.tsx:3-19`); the app view is state.
+- `/settings` is public and `e2e/connectors.spec.ts:4` opens it signed out.
+- `631` unit tests plus `22` e2e tests, not the `134` in the brief.
+
+**Result.** `UI_AUDIT.md` lists the page map, nine problem areas, the feature inventory, the
+component inventory and the evidence. The audit found no fake data in the current dashboard, but
+it also found that no uptime data exists. The dashboard plan does not invent one.
+
+The screenshot pass found a real bug: after a saved chat and an arena run, the dashboard still
+showed "No chat yet" and "No arena run yet". `Dashboard.tsx` reads the records once on mount and
+keeps that snapshot. The rebuild derives each card from live shell state.
+
+## UI-2 — Plan (Phase 2)
+
+**Goal.** Turn the audit into a build plan that keeps every feature and every rule.
+
+**Method.**
+- Define the route map, the app shell and one navigation.
+- List eight dashboard panels. For each panel, name the real source and the empty state.
+- Define the Settings sections and move the key form there.
+- Define chat layout, source line, route row and details drawer.
+- Define the design tokens: eight type sizes, spacing scale, colors, borders, radius, shadows and
+  states.
+- Name the shared components, the files to change and the files to archive.
+- Name the tests and the rule IDs. Name the checks and commits for each build step.
+
+**Check.**
+- Every panel has a source in `apps/web` and an empty state.
+- No panel uses a request count or an uptime that does not exist.
+- No change to `packages/core`, `packages/providers` or `packages/shared`.
+- Every PR rule has a place in the plan.
+- The plan keeps streaming, Stop, arena, vault, super keys and sign-out.
+- Light theme, narrow screens, keyboard and reduced motion are in the checks.
+
+**Result.** `UI_PLAN.md` is ready. Phase 3 is blocked until Nabhil answers Q1–Q3:
+the test count, the old `/settings` behavior and the dashboard panel list.
