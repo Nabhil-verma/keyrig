@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig, motion, useScroll, useSpring } from "framer-motion";
-import { useReducedMotionPreference } from "../lib/motion";
+import { useReducedMotionPreference } from "../stores/settings";
 import { HomePage } from "../pages/HomePage";
 import { SecurityPage } from "../pages/SecurityPage";
 

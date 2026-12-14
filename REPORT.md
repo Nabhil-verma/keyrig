@@ -116,10 +116,8 @@ No feature is removed. The other settings sections are still imported by the new
 | `npm run typecheck` | Pass. |
 | `npm run lint` | Pass. 0 warnings, 0 errors. |
 | `npm test` | Pass. 631 tests in 65 files. |
-| `npm run build` | Pass. Last build 7.20 s. |
-| Full `npx playwright test` | 24 passed in 7.5 m. This run included one temporary screenshot spec. |
-| Product e2e | 23 tests. All 23 passed inside that run. The temporary spec is removed. |
-| Screenshot spec | Passed, 1.6 m, then removed. |
+| `npm run build` | Pass. Last build 4.14 s. |
+| Full `npx playwright test` | 24 passed in 6.6 m after moving `useReducedMotionPreference` from `lib/motion.ts` to `stores/settings.ts`. |
 
 The brief said 134 tests. The repository has 631 unit tests and 23 product e2e tests. We agreed to keep the real suite green.
 

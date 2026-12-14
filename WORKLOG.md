@@ -541,11 +541,12 @@ the test count, the old `/settings` behavior and the dashboard panel list.
 - Capture `/`, `/providers`, `/security`, `/marketplace` and `/requests` at 1440 px and 390 px, in dark and light, and the home deck with reduced motion.
 
 **Check.**
+- Move `useReducedMotionPreference` into `apps/web/src/stores/settings.ts` so `apps/web/src/lib/motion.ts` stays a pure helper.
 - Typecheck and layers: pass, 196 files.
 - Lint: 0 warnings, 0 errors.
 - Unit tests: 631 in 65 files pass.
-- Build: pass.
-- Public e2e: the reduced-motion deck and ticker test passes. The 1440 and 390 captures and the reduced-motion capture pass.
+- Build: pass, 4.14 s.
+- Full e2e: 24 passed in 6.6 m (`npm run test:e2e`).
 - Viewed the public pages. The security cards fill one row at 1440 px. The narrow kicker keeps its separator. The fixed home actions clear the footer.
 
 **Result.** The public pages now use one type and space scale without losing a section. The report no longer lists the public pass as an open item.

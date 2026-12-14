@@ -13,7 +13,8 @@ import {
 import { BUILTIN_MANIFESTS } from "@keyrig/providers";
 import { SiteFooter, SiteHeader } from "../app/SiteChrome";
 import { Link } from "../app/router";
-import { EASE_OUT, fadeUp, stagger, useReducedMotionPreference } from "../lib/motion";
+import { EASE_OUT, fadeUp, stagger } from "../lib/motion";
+import { useReducedMotionPreference } from "../stores/settings";
 import { KeyRigObject } from "../components/scene/KeyRigObject";
 import { Icon, type IconName } from "../components/ui/Icon";
 
