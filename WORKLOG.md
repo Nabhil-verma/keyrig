@@ -527,4 +527,25 @@ the test count, the old `/settings` behavior and the dashboard panel list.
 - The smoke test now checks the live dashboard after a chat and an arena run.
 - Light and narrow screenshots are in `docs/assets-ui/after/`.
 
-**Result.** The UI rebuild is complete within the approved scope. `REPORT.md` lists the known gaps: no full public page polish, the chat route stays the place to set the base URL, and no manual keyboard pass. No core, provider or shared file changed.
+**Result.** The UI rebuild is complete within the approved scope. `REPORT.md` lists the known gaps: the chat route stays the place to set the base URL and no manual keyboard pass was done. No core, provider or shared file changed.
+
+---
+
+## Public page visual pass (2026-12-14)
+
+**Goal.** Finish the public pages with the new type and space tokens. Keep every section and check reduced motion.
+
+**Method.**
+- Move the public header, hero, cards, principles, empty states and footer onto `--text-*`, `--space-*`, `--radius-card` and `--radius-control`.
+- Keep the home sections, scroll deck and ticker. Make the deck, count-up, shield and pointer glow static when the device or app asks for less motion.
+- Capture `/`, `/providers`, `/security`, `/marketplace` and `/requests` at 1440 px and 390 px, in dark and light, and the home deck with reduced motion.
+
+**Check.**
+- Typecheck and layers: pass, 196 files.
+- Lint: 0 warnings, 0 errors.
+- Unit tests: 631 in 65 files pass.
+- Build: pass.
+- Public e2e: the reduced-motion deck and ticker test passes. The 1440 and 390 captures and the reduced-motion capture pass.
+- Viewed the public pages. The security cards fill one row at 1440 px. The narrow kicker keeps its separator. The fixed home actions clear the footer.
+
+**Result.** The public pages now use one type and space scale without losing a section. The report no longer lists the public pass as an open item.

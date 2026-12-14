@@ -74,12 +74,12 @@ Public routes keep their purpose: `/`, `/providers`, `/security`, `/marketplace`
 - `docs/UI_SYSTEM.md` defines spacing, eight type sizes, colors, borders, radius, shadows, states and motion.
 - New tokens are in `styles.css`: danger, spacing, type, radius, duration and easing.
 - `.btn--danger` now uses red. It used amber before, which made Delete look like a key action.
-- The new shell, settings, chat source line and dashboard use the scale. Legacy public CSS still holds old one-off values. This is an open item.
+- The new shell, settings, chat source line and dashboard use the scale. The public home, provider cards, security principles, marketplace and requests pages now use the same type, space and radius tokens.
 
 ## Screenshots
 
 Before: `docs/assets-ui/before/` (20 images, dark, light, wide and narrow).
-After: `docs/assets-ui/after/` (9 images).
+After: `docs/assets-ui/after/` (23 images: the app, the public pages and the scrolled home sections).
 
 | Page | Before | After |
 |---|---|---|
@@ -138,13 +138,12 @@ The brief said 134 tests. The repository has 631 unit tests and 23 product e2e t
 
 ## Known problems and open questions
 
-1. The public marketing pages did not get a full visual pass. Only the header and footer Settings links moved to `/app/settings`. Their old type sizes and spacing remain.
-2. Settings > Providers lists the provider packs. The model, key and base URL for a chat still live in the chat route button. A separate default-route form is not built.
-3. The keyboard focus trap is implemented, but no manual Tab pass was done. The e2e tests use the mouse.
-4. The narrow nav is icon-only below 560 px. Each icon keeps an `aria-label`. The screenshot predates the final vault dot.
-5. The new surfaces use the design tokens. Legacy CSS still has one-off sizes and spaces.
-6. Signed-out users can no longer open theme, tools, skills or connectors. This follows the agreed `/settings` decision.
-7. There is no provider uptime panel. The browser stores no uptime data, so the dashboard shows saved errors only.
+1. Settings > Providers lists the provider packs. The model, key and base URL for a chat still live in the chat route button. A separate default-route form is not built.
+2. The keyboard focus trap is implemented, but no manual Tab pass was done. The e2e tests use the mouse.
+3. The narrow nav is icon-only below 560 px. Each icon keeps an `aria-label`. The screenshot predates the final vault dot.
+4. The new surfaces use the design tokens. Legacy CSS still has one-off sizes and spaces.
+5. Signed-out users can no longer open theme, tools, skills or connectors. This follows the agreed `/settings` decision.
+6. There is no provider uptime panel. The browser stores no uptime data, so the dashboard shows saved errors only.
 
 ## Undo
 
