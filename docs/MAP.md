@@ -18,6 +18,7 @@ add a new file to the top of a `src` folder.
 | The key vault | `packages/core/src/keys/vault.ts` |
 | The super key record and router helpers | `packages/core/src/keys/superKey.ts` |
 | The agent loop | `packages/core/src/agent/agent.ts` |
+| The known bugs | `BUGS.md` |
 
 ## The repository
 
@@ -32,6 +33,7 @@ keyrig code/
 │   ├── shared/                 Error contract, redaction and schema versions
 │   ├── providers/              Manifests, catalog, cost, errors and wire formats
 │   └── core/                   Key vault, accounts, roles, tools and chat
+├── BUGS.md                     The Phase 5 bug report
 ├── docs/                       Architecture, this map, the audit, the plans and the tests
 ├── e2e/                        The Playwright browser tests
 └── tools/                      The layer check and the two local test servers

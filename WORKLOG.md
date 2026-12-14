@@ -283,6 +283,84 @@ Checks after the rename:
 | `git diff --check` | Pass. Exit 0. |
 | Markdown link scan | Pass. 0 broken links. Exit 0. |
 
+## Phase 5 result
+
+Date: 2026-12-13
+
+Goal: find bugs in the vault, key safety, providers, network safety, chat, arena, offline start, UI,
+code quality and dependencies.
+
+Method:
+
+1. Read the rules and the code.
+2. Run the tests and the layer check.
+3. Reproduce the high-risk guard and scan paths with Node.
+4. Write `BUGS.md`.
+
+Result: 9 findings. 3 High, 4 Medium and 2 Low. `BUGS.md` holds the evidence, the repro and the fix.
+
+Checks after the report: `npm run typecheck` pass. `npm test` pass, 631 tests in 65 files.
+`npm run check:layers` pass, 199 files. `npm audit --omit=dev` 0 vulnerabilities.
+Markdown link scan 0 broken links. `git diff --check` pass.
+
+## Phase 6 result
+
+Date: 2026-12-14
+
+Goal: measure the chat render, the build chunks and the 3D scene. Improve the slowest part.
+
+Method:
+
+1. Ran `npm run build` and recorded each chunk.
+2. Ran a temporary Playwright measurement on the production preview. It loaded 60 saved messages
+   and streamed 600 chunks from a local provider.
+3. Recorded frame times and long tasks. Recorded a CPU profile with the DevTools Protocol.
+4. Measured the home key scene and the vault scene in the same browser.
+
+Measurements:
+
+| Target | Result |
+|---|---|
+| Build chunks | `three` 742.73 kB (187.44 kB gzip), loaded on demand. `react` 210.54 kB, `motion` 166.29 kB, app 156.51 kB, workspace 140.94 kB. Vite warns about the lazy three chunk. |
+| Chat before | 346 frames. p50 16.8 ms, p95 33.4 ms. 171 frames over 20 ms (49%). One long task of 123 ms. |
+| Chat after, low load | 477 frames. p50 16.7 ms, p95 33.4 ms. 65 frames over 20 ms (14%). Two long tasks, 238 ms in total. |
+| Chat after, 70% to 87% machine load | 52% to 55% of frames over 20 ms. The frame numbers are not stable under this load. |
+| Home key scene | 20 fps. 58 of 59 frames over 20 ms. No long task. |
+| Vault scene | 30 fps. 73 of 120 frames over 20 ms. |
+
+The browser used SwiftShader, a software renderer. The 3D frame rates are not hardware GPU
+results. The home scene is slower in this environment, but its cost is the software rasterizer.
+The chat cost grows with the message count, so the chat was the fixable part.
+
+Cause:
+
+1. Every stream frame re-rendered all 60 message rows and the full workspace.
+2. The full conversation was one `aria-live` region. Each token changed it.
+3. `scrollIntoView` ran every 250 ms and laid out the page again.
+
+Fix in `apps/web/src/components/ChatPanel.tsx`:
+
+1. One memoized `ChatMessage` row. React skips the rows that did not change.
+2. Stable copy and error handlers with `useCallback` and refs. A memoized skill list.
+3. The stream follows the bottom with a direct `scrollTop` write.
+4. The conversation is not a live region. One hidden status announces "The answer is ready."
+   after a successful answer.
+
+Checks:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Pass. 199 layer files. |
+| `npm test` | Pass. 65 files, 631 tests. |
+| `npm run build` | Pass. 570 modules. |
+| `npx playwright test e2e/smoke.spec.ts e2e/errors.spec.ts` | Pass. 7 tests. |
+| `git diff --check` | Pass. |
+
+Not checked: a real GPU, a physical phone, or a browser profile with a screen reader. The frame
+numbers on this machine vary too much to claim a stable frame-rate gain. The CPU profile shows
+less render work: the `WorkspaceScreen` self time fell from 192 samples to about 50 to 76, and the
+motion work from about 106 to 16 to 27.
+
 ## Phase status
 
 | Phase | State |
@@ -292,7 +370,7 @@ Checks after the rename:
 | Phase 2 understand | Done. Diagram added to `docs/ARCHITECTURE.md`. |
 | Phase 3 plan | Done. `REORG_PLAN.md` written. |
 | Phase 4 organise | Done. Group 1 and group 2 are committed. |
-| Phase 5 bug check | Not started. |
-| Phase 6 performance | Not started. |
+| Phase 5 bug check | Done. `BUGS.md` written. |
+| Phase 6 performance | Done. The chat render is measured and improved. |
 
-The next step is Phase 5: the bug check. It writes `BUGS.md` and does not change code.
+The performance work is recorded above. The next step needs the owner review.

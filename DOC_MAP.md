@@ -20,6 +20,7 @@ State words:
 | File | Purpose | State | Main links |
 |---|---|---|---|
 | `AGENTS.md` | Contributor rules: product rules, layers, file layout, key safety, UI rules, scope and checks. | Current | `docs/PRODUCT_RULES.md`, `docs/STYLE.md`, `docs/ARCHITECTURE.md`, `docs/MAP.md` |
+| `BUGS.md` | Phase 5 bug report: 9 findings with evidence, repro and fix. Report only, no code change. | Current | `WORKLOG.md`, `docs/MAP.md` |
 | `README.md` | Product summary, quick start, commands, features, architecture, tests, design system and deploy notes. | Current | All `docs/` files, `packages/*`, `apps/web` |
 
 ---
