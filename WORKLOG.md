@@ -465,3 +465,19 @@ keeps that snapshot. The rebuild derives each card from live shell state.
 
 **Result.** `UI_PLAN.md` is ready. Phase 3 is blocked until Nabhil answers Q1–Q3:
 the test count, the old `/settings` behavior and the dashboard panel list.
+
+## UI-3 — Plan approved (2026-12-14)
+
+**Goal.** Record the three answers before UI code changes.
+
+**Result.** Keep 631 unit and 22 e2e tests green. `/settings` redirects to `/app/settings`; all settings need sign-in. Approve all eight dashboard panels. Phase 3 starts with the design system.
+
+## UI-4 — Design system and tokens (Phase 3, step 0)
+
+**Goal.** Write the one design system and add the missing tokens.
+
+**Method.** Add `docs/UI_SYSTEM.md`. Add danger, space, type, radius and motion tokens to `styles.css`. Change `.btn--danger` to the danger tokens, because amber means a key.
+
+**Check.** `check:layers` 199, typecheck pass, lint 0/0, 631 tests in 65 files, build 5.40 s. The 180 s shell limit cut the first build short; the separate build passed.
+
+**Result.** The system is documented. The tokens exist. Page work starts next.

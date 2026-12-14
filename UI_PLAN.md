@@ -2,8 +2,14 @@
 
 Date: 2026-12-14
 Branch: `feat/ui-revamp`
-Status: **waiting for approval. No Phase 3 work starts before the OK.**
+Status: **approved on 2026-12-14.** Phase 3 starts with the design system.
 Companion: `UI_AUDIT.md`.
+
+Decisions:
+1. Keep the current suite green: 631 unit tests and 22 end-to-end tests. Add tests for new UI.
+2. `/settings` redirects to `/app/settings`. The whole settings page needs sign-in. Update
+   `e2e/connectors.spec.ts` for the new route and the sign-in step.
+3. Approve all eight dashboard panels.
 
 ## 1. Goal
 
@@ -30,14 +36,14 @@ path segments. I will not add a routing library; the project does not use one.
 | `/app/chat` | Chat | Yes | New or most recent chat. |
 | `/app/chat/:threadId` | Chat | Yes | One saved chat. Back and forward work. |
 | `/app/arena` | Model Arena | Yes | Setup and results. |
-| `/app/settings` | Settings | See Q2 | Redirects to `/app/settings/keys`. |
+| `/app/settings` | Settings | Yes | Redirects to `/app/settings/keys`. |
 | `/app/settings/keys` | Keys | Yes | Key vault, super keys, roles. |
 | `/app/settings/providers` | Providers | Yes | Provider packs, default route, base URL. |
-| `/app/settings/appearance` | Appearance | No | Theme, motion, density, contrast, accent, font size, width. |
-| `/app/settings/chat` | Chat and agent | No | Tools, risk, guardrails, skills, app behavior. |
-| `/app/settings/connections` | Connections | No | MCP connectors, Google, GitHub. |
+| `/app/settings/appearance` | Appearance | Yes | Theme, motion, density, contrast, accent, font size, width. |
+| `/app/settings/chat` | Chat and agent | Yes | Tools, risk, guardrails, skills, app behavior. |
+| `/app/settings/connections` | Connections | Yes | MCP connectors, Google, GitHub. |
 | `/app/settings/account` | Account | Yes | Profile, roles, backend, data, sign out. |
-| `/settings` | Old settings | — | Redirect to `/app/settings` (Q2). |
+| `/settings` | Old settings | — | Redirect to `/app/settings`. A signed-out visit shows sign-in. |
 | `/app?view=chat` | Old app view | — | Redirect to `/app/chat`. |
 | `/app?view=arena` | Old app view | — | Redirect to `/app/arena`. |
 | `/app?view=home` | Old app view | — | Redirect to `/app`. |
@@ -201,6 +207,8 @@ Keys
   Roles ...
 ```
 
+- The whole settings page needs sign-in. A signed-out visit to `/app/settings` shows the account
+  panel, then returns to the same settings section after sign-in.
 - Keys is the first section and the default. It holds the real `KeyPanel`, the super key editor
   and a compact roles view. No key form is left on the dashboard or chat.
 - Providers holds provider packs, the default route and the base URL. It reuses the route fields,
@@ -387,7 +395,8 @@ New tests name the rule they prove.
 |---|---|
 | Router renders each app path and redirects the old paths | Requested page map |
 | Back and forward move between dashboard, chat, arena and settings | Requested page map |
-| A signed-out settings visit shows device sections and a sign-in prompt for keys | PR-01 |
+| A signed-out settings visit shows the sign-in panel | PR-01 |
+| `/settings` redirects to `/app/settings` and keeps the settings section | Requested page map |
 | The dashboard shows only stored data; empty records show empty states | PR-05 |
 | A new chat or arena run updates its dashboard card without a reload | PR-05, UX-01 |
 | Unknown price shows "unknown", never `$0.00` | PR-03 |
@@ -426,7 +435,7 @@ After each step: `npm run check:layers`, `npm run typecheck`, `npm run lint`, `n
 | Risk | Impact | Action |
 |---|---|---|
 | App routes unmount the chat and stop a stream | Lost answer | Keep the chat pane mounted in the shell; test a route change during streaming. |
-| `/settings` becomes app-only | Signed-out device settings and `connectors.spec` break | Q2; update the spec only after the behavior is agreed. |
+| `/settings` becomes app-only | Signed-out device settings and `connectors.spec` break | Decided. Update the spec to sign in and use `/app/settings`. |
 | Moving settings breaks `.settings-item` selectors | E2E fails | Keep the class on the new rows; update tests with the rule ID. |
 | Big WorkspaceScreen split | State bugs | Move state, do not copy it. One shell holds session, threads, keys and route. |
 | Key form in Settings needs the vault view | Form cannot work | Pass the existing props and callbacks from the shell; no vault change. |
@@ -438,16 +447,9 @@ After each step: `npm run check:layers`, `npm run typecheck`, `npm run lint`, `n
 
 ## 15. Questions
 
-1. **Test count.** The brief says 134 tests. The suite has 631 unit tests in 65 files and 22 e2e
-   tests. May I use the current suite as the baseline and keep all of it green?
-2. **The old `/settings` route.** The brief says old routes redirect and Settings moves into the
-   app. Today `/settings` works signed out and `e2e/connectors.spec.ts` depends on that. Which
-   behavior do you want?
-   - A (recommended): `/settings` redirects to `/app/settings`. That page shows Appearance, Chat
-     and agent, and Connections signed out. Keys and Account show a sign-in prompt.
-   - B: `/settings` stays a public device-settings page. `/app/settings` is the signed-in page for
-     keys, account and the same settings. More code, two entry points.
-   - C: `/settings` redirects and the whole settings page needs sign-in. Signed-out users lose
-     theme, tools, skills and connectors until they sign in.
-3. **Dashboard panels.** Approve the eight panels in section 4.2, or name the ones to cut or add.
-   I will not build a provider uptime panel because no real data exists for it.
+Answered on 2026-12-14:
+
+1. Keep the current suite green: 631 unit tests and 22 e2e tests. Add tests for new behavior.
+2. `/settings` redirects to `/app/settings`. The whole settings page needs sign-in. Signed-out
+   users lose theme, tools, skills and connectors until they sign in.
+3. Approve all eight dashboard panels. No provider uptime panel, because no real data exists.
