@@ -7,9 +7,6 @@ import { SecurityPage } from "../pages/SecurityPage";
 const ProvidersPage = lazy(() =>
   import("../pages/ProvidersPage").then((module) => ({ default: module.ProvidersPage })),
 );
-const SettingsPage = lazy(() =>
-  import("../pages/SettingsPage").then((module) => ({ default: module.SettingsPage })),
-);
 const MarketplacePage = lazy(() =>
   import("../pages/MarketplacePage").then((module) => ({ default: module.MarketplacePage })),
 );
@@ -58,7 +55,7 @@ function PageFallback() {
   );
 }
 
-function renderPage(route: Exclude<Route, "/app">) {
+function renderPage(route: Route) {
   switch (route) {
     case "/":
       return <HomePage />;
@@ -66,13 +63,11 @@ function renderPage(route: Exclude<Route, "/app">) {
       return <ProvidersPage />;
     case "/security":
       return <SecurityPage />;
-    case "/settings":
-      return <SettingsPage />;
     case "/marketplace":
       return <MarketplacePage />;
     case "/requests":
       return <RequestsPage />;
-    case "not-found":
+    default:
       return <NotFoundPage />;
   }
 }
@@ -83,7 +78,7 @@ function renderPage(route: Exclude<Route, "/app">) {
  */
 export function Site() {
   const route = useRoute();
-  const onWorkspace = route === "/app";
+  const onWorkspace = route === "/app" || route.startsWith("/app/");
   const settings = useSettings();
   /** Mount the workspace on the first /app visit, then keep its state. */
   const [workspaceReady, setWorkspaceReady] = useState(onWorkspace);

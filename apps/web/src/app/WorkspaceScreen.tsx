@@ -27,24 +27,22 @@ import { BUILTIN_MANIFESTS } from "@keyrig/providers";
 import { ArenaPanel } from "../components/ArenaPanel";
 import { ChatPanel } from "../components/ChatPanel";
 import { Dashboard } from "./workspace/Dashboard";
-import { ConnectionsPanel } from "../components/ConnectionsPanel";
-import { KeyPanel } from "../components/KeyPanel";
-import { RolesPanel } from "../components/RolesPanel";
-import { Shelf, type ShelfTab } from "../components/Shelf";
-import { SuperKeysPanel } from "../components/SuperKeysPanel";
 import { Inspector, type InspectTab } from "./workspace/Inspector";
+import { SettingsScreen } from "./settings/SettingsScreen";
+import { appView, navigate, useRoute, type AppSection } from "./router";
 import { RoutePopover } from "./workspace/RoutePopover";
 import { SignedOutStage } from "./workspace/SignedOutStage";
 import { ThreadRail } from "./workspace/ThreadRail";
 import { UndoDeleteBar } from "./workspace/UndoDeleteBar";
-import { WorkspaceHeader } from "./workspace/WorkspaceHeader";
+
 import { readConnections, type AccountConnections } from "../stores/connections";
-import { useSettings, writeSettings } from "../stores/settings";
+import { useSettings } from "../stores/settings";
 import {
   atMessageCap,
   atThreadCap,
   MAX_THREADS_MESSAGES,
   threadPreview,
+  titleFrom,
 } from "../stores/threads";
 import { activeTools, useAgentSettings } from "../stores/toolSettings";
 import { newId, type ArenaResult } from "../lib/uiTypes";
@@ -81,17 +79,26 @@ export default function App() {
   const [connections, setConnections] = useState<AccountConnections | null>(null);
   const [approval, setApproval] = useState<AgentApprovalRequest | null>(null);
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
-  const [view, setView] = useState<"home" | "chat" | "arena">("home");
+  const route = useRoute();
+  const view = appView(route) ?? "home";
+  const settingsSection: AppSection = route.startsWith("/app/settings/")
+    ? (route.split("/")[3] as AppSection)
+    : "keys";
+  const setView = useCallback((next: "home" | "chat" | "arena"): void => {
+    navigate(next === "home" ? "/app" : `/app/${next}`);
+  }, []);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [overBudget, setOverBudget] = useState(false);
   const [search, setSearch] = useState("");
-  const [shelf, setShelf] = useState<{ open: boolean; tab: ShelfTab }>({ open: false, tab: "keys" });
   const [routeOpen, setRouteOpen] = useState(false);
   const [inspect, setInspect] = useState<InspectTab>("outbound");
   const agentSettings = useAgentSettings();
 
   const abortRef = useRef<AbortController | null>(null);
   const approvalRef = useRef<((decision: "approve" | "deny") => void) | null>(null);
+  const detailsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const detailsPanelRef = useRef<HTMLElement | null>(null);
   const lastActivityRef = useRef(Date.now());
   const hiddenAtRef = useRef<number | null>(null);
 
@@ -200,7 +207,6 @@ export default function App() {
   const budget = budgetState(spend.spentToday, settings.dailyBudgetUsd, spend.todayPricingKnown);
   const budgetStop = budget.level === "blocked" && !overBudget;
   const storageBlocked = spend.storageFailed && budget.limitUsd !== null;
-  const theme = settings.theme === "light" ? "light" : "dark";
 
   const filteredThreads = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -217,6 +223,14 @@ export default function App() {
     );
   }, [threads, search]);
 
+  const baseTitle = activeThread?.title;
+  const chatTitle =
+    baseTitle !== undefined && baseTitle !== "New chat"
+      ? baseTitle
+      : messages[0] !== undefined
+        ? titleFrom(messages[0].display ?? messages[0].content)
+        : "New chat";
+
   const lastTools = useMemo(
     () => messages.findLast((message) => message.role === "assistant" && message.tools !== undefined)?.tools ?? [],
     [messages],
@@ -228,6 +242,47 @@ export default function App() {
     );
     return (message?.inputTokens ?? 0) + (message?.outputTokens ?? 0);
   }, [messages]);
+
+  /** UX-06: the details drawer keeps focus, closes with Escape and returns focus. */
+  useEffect(() => {
+    if (!detailsOpen) {
+      return;
+    }
+    const panel = detailsPanelRef.current;
+    const closeButton = panel?.querySelector<HTMLButtonElement>(".ws-inspector-head button");
+    closeButton?.focus();
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDetailsOpen(false);
+        detailsButtonRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab" || panel === null) {
+        return;
+      }
+      const nodes = panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (nodes.length === 0) {
+        return;
+      }
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (first === undefined || last === undefined) {
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [detailsOpen]);
 
   const blockReason = ((): string | null => {
     if (session === null) {
@@ -314,7 +369,7 @@ export default function App() {
     abortRef,
     approvalRef,
     refreshFiles,
-    onOpenKeys: () => setShelf({ open: true, tab: "keys" }),
+    onOpenKeys: () => navigate("/app/settings/keys"),
     onOpenRoute: () => setRouteOpen(true),
   });
 
@@ -366,7 +421,11 @@ export default function App() {
     restoreRoute(account.username, deviceKeys);
     spend.beginSession();
     setOverBudget(false);
-    setView("home");
+    if (route === "/app/settings" || route.startsWith("/app/settings/")) {
+      navigate(route);
+    } else {
+      navigate("/app");
+    }
     setConnections(readConnections(store));
     setApproval(null);
     setFiles(new Workspace({ storage: store }).files());
@@ -398,7 +457,7 @@ export default function App() {
     setAccounts([]);
     setAssignments([]);
     setRoleError(null);
-    setShelf({ open: false, tab: "keys" });
+    setDetailsOpen(false);
     clearThreads();
     setOverBudget(false);
     setKeyId("");
@@ -533,25 +592,11 @@ export default function App() {
 
   return (
     <div className="ws">
-      <WorkspaceHeader
-        username={session.username}
-        view={view}
-        onView={setView}
-        totalCost={spend.totalCost}
-        pricingKnown={spend.sessionPricingKnown}
-        theme={theme}
-        canExport={messages.length > 0}
-        onExport={exportThread}
-        onShareReceipt={shareReceipt}
-        onToggleTheme={() => writeSettings({ theme: theme === "dark" ? "light" : "dark" })}
-        onOpenKeys={() => setShelf({ open: true, tab: "keys" })}
-        onSignOut={signOut}
-      />
-
       <div className="ws-body">
         <ThreadRail
           username={session.username}
           role={role}
+          view={view}
           threads={filteredThreads}
           activeId={activeId}
           search={search}
@@ -563,10 +608,33 @@ export default function App() {
           budgetStop={budgetStop}
           atCap={atThreadCap(threads)}
           onContinue={() => setOverBudget(true)}
-          onOpenShelf={(tab) => setShelf({ open: true, tab })}
+          onSignOut={signOut}
         />
 
         <main className="ws-main">
+          {view === "settings" ? (
+            <SettingsScreen
+              section={settingsSection}
+              onSection={(next) => navigate(`/app/settings/${next}`)}
+              username={session.username}
+              role={role}
+              vault={session.vault}
+              keys={keys}
+              manifests={enabledManifests}
+              canManageKeys={can(role, "keys.manage")}
+              canAssignRoles={role !== null && can(role, "roles.assign")}
+              onKeysChanged={refreshKeys}
+              connections={connections}
+              store={accountStore}
+              onConnectionsChanged={setConnections}
+              accounts={accounts}
+              assignments={assignments}
+              roleError={roleError}
+              onAssign={changeRole}
+              onSignOut={signOut}
+            />
+          ) : null}
+
           {view === "home" ? (
             <Dashboard
               username={session.username}
@@ -579,15 +647,15 @@ export default function App() {
               onNewChat={newChat}
               onOpenThread={openThread}
               onOpenArena={() => setView("arena")}
-              onOpenKeys={() => setShelf({ open: true, tab: "keys" })}
+              onOpenKeys={() => navigate("/app/settings/keys")}
             />
           ) : null}
 
-          {view === "home" ? null : (
+          {view === "chat" || view === "arena" ? (
             <div className="ws-head">
               <div className="ws-head-title">
                 <span className="eyebrow">{view === "chat" ? "Thread" : "Comparison"}</span>
-                <h1>{view === "chat" ? (activeThread?.title ?? "New chat") : "Model arena"}</h1>
+                <h1>{view === "chat" ? chatTitle : "Model arena"}</h1>
               </div>
               <div className="ws-head-actions">
                 <span className={`chip ${toolsReady ? "chip--cyan" : "chip--plain"}`}>
@@ -605,11 +673,44 @@ export default function App() {
                   <span className="ws-route-provider">{manifest.displayName}</span>
                   <Icon name="chevron" size={12} />
                 </button>
+                {view === "chat" ? (
+                  <>
+                    <button
+                      ref={detailsButtonRef}
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      aria-expanded={detailsOpen}
+                      onClick={() => setDetailsOpen((open) => !open)}
+                    >
+                      Details
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Export this chat as Markdown"
+                      title="Export this chat"
+                      disabled={messages.length === 0}
+                      onClick={exportThread}
+                    >
+                      <Icon name="download" size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Download the receipt card"
+                      title="Receipt card"
+                      disabled={messages.length === 0}
+                      onClick={shareReceipt}
+                    >
+                      <Icon name="share" size={15} />
+                    </button>
+                  </>
+                ) : null}
               </div>
             </div>
-          )}
+          ) : null}
 
-          {view !== "home" && routeOpen ? (
+          {(view === "chat" || view === "arena") && routeOpen ? (
             <RoutePopover
               onClose={() => setRouteOpen(false)}
               manifests={enabledManifests}
@@ -635,7 +736,7 @@ export default function App() {
             />
           ) : null}
 
-          {view !== "home" && catalogWarning !== null ? (
+          {(view === "chat" || view === "arena") && catalogWarning !== null ? (
             <div className="ws-warn" role="status">
               <Icon name="alert" size={12} />
               {catalogWarning}
@@ -650,7 +751,7 @@ export default function App() {
             </div>
           ) : null}
 
-          {view === "home" ? null : view === "chat" ? (
+          {view === "chat" ? (
             <ChatPanel
               messages={messages}
               streaming={streaming}
@@ -667,7 +768,7 @@ export default function App() {
               approval={approval}
               onDecision={decideApproval}
             />
-          ) : (
+          ) : view === "arena" ? (
             <ArenaPanel
               models={models}
               canRun={canSend && can(role, "arena.run")}
@@ -680,89 +781,57 @@ export default function App() {
               onPick={pickArenaAnswer}
               saved={arenaRun}
             />
-          )}
+          ) : null}
         </main>
 
-        <Inspector
-          tab={inspect}
-          onTab={setInspect}
-          providerName={manifest.displayName}
-          wireFormat={manifest.wireFormat}
-          endpoint={effectiveBaseUrl ?? manifest.baseUrl}
-          modelId={modelId}
-          keyLabel={selectedKey?.label ?? (needsKey ? null : "No key")}
-          messageCount={messages.filter((message) => message.error === undefined).length}
-          toolsOn={toolsReady}
-          toolCount={activeToolNames.length}
-          priceIn={pricing?.input ?? null}
-          priceOut={pricing?.output ?? null}
-          spent={budget.spentUsd}
-          spendKnown={spend.todayPricingKnown}
-          limit={budget.limitUsd}
-          files={files}
-          onRemoveFile={(path) => {
-            workspace?.remove(path);
-            refreshFiles();
-          }}
-          tools={lastTools}
-          requests={spend.usage}
-          days={spend.spendDays}
-        />
+        {detailsOpen && view === "chat" ? (
+          <aside ref={detailsPanelRef} className="ws-inspector" aria-label="Chat details">
+            <div className="ws-inspector-head">
+              <h2>Details</h2>
+              <button
+                type="button"
+                className="btn btn--quiet btn--sm"
+                onClick={() => {
+                  setDetailsOpen(false);
+                  detailsButtonRef.current?.focus();
+                }}
+              >
+                Close
+              </button>
+            </div>
+            <Inspector
+              tab={inspect}
+              onTab={setInspect}
+              providerName={manifest.displayName}
+              wireFormat={manifest.wireFormat}
+              endpoint={effectiveBaseUrl ?? manifest.baseUrl}
+              modelId={modelId}
+              keyLabel={selectedKey?.label ?? (needsKey ? null : "No key")}
+              messageCount={messages.filter((message) => message.error === undefined).length}
+              toolsOn={toolsReady}
+              toolCount={activeToolNames.length}
+              priceIn={pricing?.input ?? null}
+              priceOut={pricing?.output ?? null}
+              spent={budget.spentUsd}
+              spendKnown={spend.todayPricingKnown}
+              limit={budget.limitUsd}
+              files={files}
+              onRemoveFile={(path) => {
+                workspace?.remove(path);
+                refreshFiles();
+              }}
+              tools={lastTools}
+              requests={spend.usage}
+              days={spend.spendDays}
+            />
+          </aside>
+        ) : null}
       </div>
 
       {pendingUndo !== null ? (
         <UndoDeleteBar title={pendingUndo.title} onUndo={undoLastDelete} onDismiss={dismissUndo} />
       ) : null}
 
-      <Shelf
-        open={shelf.open}
-        tab={shelf.tab}
-        onTab={(tab) => setShelf({ open: true, tab })}
-        onClose={() => setShelf((current) => ({ ...current, open: false }))}
-        keys={
-          <KeyPanel
-            vault={session.vault}
-            username={session.username}
-            keys={keys}
-            manifests={enabledManifests}
-            onChanged={refreshKeys}
-            canManage={can(role, "keys.manage")}
-          />
-        }
-        pools={
-          <SuperKeysPanel
-            vault={session.vault}
-            keys={keys}
-            manifests={enabledManifests}
-            onChanged={refreshKeys}
-            canManage={can(role, "keys.manage")}
-          />
-        }
-        profile={
-          connections !== null ? (
-            <ConnectionsPanel
-              vault={session.vault}
-              connections={connections}
-              store={accountStore ?? accountStorage(storage, session.username)}
-              onChanged={setConnections}
-            />
-          ) : (
-            <p className="hint">Sign in again to read the profile.</p>
-          )
-        }
-        roles={
-          role !== null && can(role, "roles.assign") ? (
-            <RolesPanel
-              accounts={accounts}
-              assignments={assignments}
-              currentUser={session.username}
-              actorRole={role}
-              error={roleError}
-              onAssign={changeRole}
-            />
-          ) : null
-        }
-      />
     </div>
   );
 }

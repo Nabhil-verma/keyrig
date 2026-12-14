@@ -272,7 +272,7 @@ export function MarketplacePage() {
                   <Icon name="globe" size={12} />
                   {busy ? "Publishing…" : "Publish the tool"}
                 </button>
-                <Link to="/settings" className="btn btn--quiet btn--sm">
+                <Link to="/app/settings" className="btn btn--quiet btn--sm">
                   Manage local tools
                 </Link>
               </div>

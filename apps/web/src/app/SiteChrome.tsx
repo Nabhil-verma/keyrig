@@ -12,7 +12,7 @@ const PUBLIC_LINKS: ReadonlyArray<{ to: Route; label: string }> = [
   { to: "/marketplace", label: "Marketplace" },
   { to: "/requests", label: "Requests" },
   { to: "/security", label: "Security" },
-  { to: "/settings", label: "Settings" },
+  { to: "/app/settings", label: "Settings" },
 ];
 
 function PublicNav({ route }: { route: Route }) {
@@ -100,7 +100,7 @@ export function SiteFooter() {
         <Link to="/marketplace">Marketplace</Link>
         <Link to="/requests">Requests</Link>
         <Link to="/security">Security</Link>
-        <Link to="/settings">Settings</Link>
+        <Link to="/app/settings">Settings</Link>
         <Link to="/app">App</Link>
       </span>
       <span>No server · Zero telemetry · MIT</span>

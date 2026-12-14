@@ -152,7 +152,7 @@ const ChatMessage = memo(function ChatMessage({ message, live, copied, onCopy, o
       ) : null}
 
       {message.content.length > 0 ? (
-        <div className="ws-body">
+        <div className="ws-message-body">
           {message.content}
           {live ? <span className="stream-caret" aria-hidden="true" /> : null}
         </div>

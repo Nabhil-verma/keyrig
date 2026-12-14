@@ -1,24 +1,34 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
+export const APP_SECTIONS = ["keys", "providers", "appearance", "chat", "connections", "account"] as const;
+export type AppSection = (typeof APP_SECTIONS)[number];
+
 /** The pages of the web app. Any other path shows the not-found page. */
 export type Route =
   | "/"
   | "/providers"
   | "/security"
-  | "/settings"
   | "/marketplace"
   | "/requests"
   | "/app"
+  | "/app/chat"
+  | "/app/arena"
+  | "/app/settings"
+  | `/app/settings/${AppSection}`
   | "not-found";
+
+export type WorkspaceView = "home" | "chat" | "arena" | "settings";
 
 const KNOWN_PATHS: readonly string[] = [
   "/",
   "/providers",
   "/security",
-  "/settings",
   "/marketplace",
   "/requests",
   "/app",
+  "/app/chat",
+  "/app/arena",
+  "/app/settings",
 ];
 const NAVIGATE_EVENT = "keyrig:navigate";
 
@@ -27,16 +37,49 @@ function readPath(): string {
   return path.length === 0 ? "/" : path;
 }
 
+/** `/settings` and `/app?view=chat` move to the new paths without a reload. */
+function normalizeLegacyPath(): void {
+  const url = new URL(window.location.href);
+  let next = url.pathname.replace(/\/+$/, "") || "/";
+  if (next === "/settings") {
+    next = "/app/settings";
+  }
+  if (next === "/app") {
+    const view = url.searchParams.get("view");
+    if (view === "chat" || view === "arena") {
+      next = `/app/${view}`;
+    }
+  }
+  if (next !== url.pathname || (next === "/app" && url.search.length > 0)) {
+    window.history.replaceState(window.history.state, "", next);
+  }
+}
+
 function resolveRoute(path: string): Route {
-  return KNOWN_PATHS.includes(path) ? (path as Route) : "not-found";
+  if (KNOWN_PATHS.includes(path)) {
+    return path as Route;
+  }
+  const settingsPrefix = "/app/settings/";
+  if (path.startsWith(settingsPrefix)) {
+    const section = path.slice(settingsPrefix.length);
+    if ((APP_SECTIONS as readonly string[]).includes(section)) {
+      return path as Route;
+    }
+  }
+  return "not-found";
+}
+
+function currentPath(): string {
+  normalizeLegacyPath();
+  return readPath();
 }
 
 /** Returns the current page and updates when the history changes. */
 export function useRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => resolveRoute(readPath()));
+  const [route, setRoute] = useState<Route>(() => resolveRoute(currentPath()));
 
   useEffect(() => {
-    const sync = (): void => setRoute(resolveRoute(readPath()));
+    const sync = (): void => setRoute(resolveRoute(currentPath()));
     window.addEventListener("popstate", sync);
     window.addEventListener(NAVIGATE_EVENT, sync);
     return () => {
@@ -48,7 +91,25 @@ export function useRoute(): Route {
   return route;
 }
 
+/** The app view for a route. A public route returns null. */
+export function appView(route: Route): WorkspaceView | null {
+  if (route === "/app") {
+    return "home";
+  }
+  if (route === "/app/chat") {
+    return "chat";
+  }
+  if (route === "/app/arena") {
+    return "arena";
+  }
+  if (route === "/app/settings" || route.startsWith("/app/settings/")) {
+    return "settings";
+  }
+  return null;
+}
+
 export function navigate(to: Route): void {
+  normalizeLegacyPath();
   if (readPath() !== to) {
     window.history.pushState(null, "", to);
   }
