@@ -35,7 +35,31 @@ function isForeignOrigin(request) {
   return origin !== null && origin !== new URL(request.url).origin;
 }
 
-export async function githubRelayRoute(request) {
+/** A best-effort local throttle. A new isolate starts with an empty list. */
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 30;
+const recentHits = new Map();
+
+function throttled(request, now) {
+  const address = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const hits = (recentHits.get(address) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
+  if (hits.length >= RATE_MAX) {
+    recentHits.set(address, hits);
+    return true;
+  }
+  hits.push(now);
+  recentHits.set(address, hits);
+  if (recentHits.size > 1_000) {
+    for (const [key, list] of recentHits) {
+      if (list.every((at) => now - at >= RATE_WINDOW_MS)) {
+        recentHits.delete(key);
+      }
+    }
+  }
+  return false;
+}
+
+export async function githubRelayRoute(request, env) {
   const target = GITHUB_TARGETS.get(new URL(request.url).pathname);
   if (target === undefined) {
     return failure(404, "no_route", "keyrig has no GitHub relay at this address.");
@@ -45,6 +69,11 @@ export async function githubRelayRoute(request) {
   }
   if (isForeignOrigin(request)) {
     return failure(403, "origin_forbidden", "The GitHub relay accepts only the keyrig site.");
+  }
+  if (throttled(request, Date.now())) {
+    return failure(429, "github_rate_limited", "Too many GitHub requests. Wait a minute, then try again.", {
+      "retry-after": "60",
+    });
   }
 
   let text;
@@ -70,6 +99,14 @@ export async function githubRelayRoute(request) {
   if (clientId === null || clientId.trim().length === 0) {
     return failure(400, "client_id_missing", "The GitHub client id is missing.");
   }
+  const allowedClientId = env === undefined || env === null ? undefined : env.GITHUB_CLIENT_ID;
+  if (
+    typeof allowedClientId === "string" &&
+    allowedClientId.length > 0 &&
+    clientId !== allowedClientId
+  ) {
+    return failure(403, "client_id_forbidden", "The GitHub relay accepts only the keyrig client id.");
+  }
 
   let upstream;
   try {
@@ -93,8 +130,14 @@ export async function githubRelayRoute(request) {
   }
 
   if (!upstream.ok) {
+    const retryAfter = upstream.headers.get("retry-after");
+    if (upstream.status === 429) {
+      return failure(429, "github_rate_limited", "GitHub is busy. Wait a moment, then try again.", {
+        "retry-after": retryAfter ?? "10",
+      });
+    }
     const message =
-      upstream.status >= 500 || upstream.status === 429
+      upstream.status >= 500
         ? "GitHub failed. Try again in a moment."
         : "GitHub refused the request. Check the client id, then try again.";
     return failure(502, "github_refused", message);

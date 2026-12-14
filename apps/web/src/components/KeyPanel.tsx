@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { isKeyrigError, type KeyrigErrorJSON } from "@keyrig/shared";
 import { POOL_PROVIDER_ID, createVaultExport, type KeyVault, type KeyView } from "@keyrig/core";
 import type { ProviderManifest } from "@keyrig/providers";
 import { Icon } from "./ui/Icon";
+import { saveBlob } from "../lib/threadExport";
 
 interface KeyPanelProps {
   vault: KeyVault;
@@ -90,6 +91,14 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
     });
   };
 
+  const submitKey = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (busy || !canManage || (accountIdLabel !== null && projectId.trim().length === 0)) {
+      return;
+    }
+    void addKey();
+  };
+
   const saveReplacement = (id: string): Promise<void> =>
     run(async () => {
       await vault.replaceSecret(id, replacement);
@@ -102,12 +111,7 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
     try {
       const file = createVaultExport({ username, vault });
       const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `keyrig-vault-${username}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveBlob(`keyrig-vault-${username}.json`, blob);
       setError(null);
     } catch (caught) {
       setError(safeError(caught));
@@ -236,10 +240,16 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
         <p className="hint">The file holds the encrypted vault. Keep the password safe.</p>
       </div>
 
-      <div className="add-key">
+      <form className="add-key" onSubmit={submitKey}>
         <div className="add-key-head">
           <h3>Add a key</h3>
         </div>
+
+        {!canManage ? (
+          <p className="callout" role="status">
+            <strong>This account cannot change keys.</strong> Sign out and sign in again to load its role.
+          </p>
+        ) : null}
 
         <div className="field-row">
           <div className="field">
@@ -317,22 +327,18 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
         </div>
 
         {error ? <p className="inline-error callout">{error.message}</p> : null}
-        {!canManage ? (
-          <p className="hint">Your role cannot change keys. Ask an owner to change your role.</p>
-        ) : null}
         <div className="btn-row">
           <button
-            type="button"
+            type="submit"
             className="btn btn--primary btn--block"
             disabled={busy || !canManage || (accountIdLabel !== null && projectId.trim().length === 0)}
-            onClick={addKey}
           >
             <Icon name="plus" size={15} />
             Save the key
           </button>
         </div>
         <p className="hint hint--mono">ENCRYPTED WITH AES-GCM BEFORE THE SAVE.</p>
-      </div>
+      </form>
       </div>
 
       {open ? null : (

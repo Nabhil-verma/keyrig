@@ -27,7 +27,7 @@ import {
   safeError,
   toChatMessages,
   withOtherKeyAction,
-} from "./chatTurnHelpers";
+} from "../../lib/chatTurnHelpers";
 
 /** ER-04: the device knows that it is offline. The card stays until the network is back. */
 const OFFLINE_ERROR: KeyrigErrorJSON = {
@@ -399,7 +399,15 @@ export function useChatTurns(options: UseChatTurnsOptions) {
           return;
         }
         const error = safeError(caught);
-        patchMessage(setMessages, assistantId, (message) => ({ ...message, error }));
+        patchMessage(setMessages, assistantId, (message) => ({
+          ...message,
+          costUsd: spent,
+          pricingKnown,
+          inputTokens,
+          outputTokens,
+          keyLabel,
+          error,
+        }));
       } finally {
         setStreaming(false);
         abortRef.current = null;
@@ -503,7 +511,23 @@ export function useChatTurns(options: UseChatTurnsOptions) {
           if (item.id !== message.id) {
             return item;
           }
-          const { error: _removed, ...rest } = item;
+          const {
+            error: _removed,
+            model: _model,
+            providerId: _providerId,
+            keyLabel: _keyLabel,
+            costUsd: _costUsd,
+            pricingKnown: _pricingKnown,
+            inputTokens: _inputTokens,
+            outputTokens: _outputTokens,
+            cachedTokens: _cachedTokens,
+            cacheWriteTokens: _cacheWriteTokens,
+            cacheState: _cacheState,
+            stopReason: _stopReason,
+            tools: _tools,
+            scene: _scene,
+            ...rest
+          } = item;
           return { ...rest, content: "" };
         }),
       );
@@ -598,12 +622,11 @@ export function useChatTurns(options: UseChatTurnsOptions) {
   );
 
   const runArena = useCallback(
-    async (prompt: string, chosen: string[]): Promise<ArenaResult[]> => {
+    async (prompt: string, chosen: string[], signal?: AbortSignal): Promise<ArenaResult[]> => {
       if (!session || (needsKey && !selectedKey)) {
         return [];
       }
-      return Promise.all(
-        chosen.map(async (model) => {
+      const runOne = async (model: string): Promise<ArenaResult> => {
           const started = performance.now();
           const poolUsage =
             selectedKey?.pool !== undefined ? readPoolUsage(storage, selectedKey.id) : undefined;
@@ -624,10 +647,12 @@ export function useChatTurns(options: UseChatTurnsOptions) {
               pricingFor,
               modelIdsForProvider,
               ...(poolUsage !== undefined ? { poolUsage } : {}),
+              ...(signal !== undefined ? { signal } : {}),
               bus,
             });
             return {
               model,
+              prompt,
               text: outcome.result.text,
               durationMs: performance.now() - started,
               costUsd: outcome.cost.usd,
@@ -642,8 +667,12 @@ export function useChatTurns(options: UseChatTurnsOptions) {
                 : {}),
             };
           } catch (caught) {
+            if (isCancelled(caught)) {
+              throw caught;
+            }
             return {
               model,
+              prompt,
               text: "",
               durationMs: performance.now() - started,
               costUsd: 0,
@@ -653,8 +682,15 @@ export function useChatTurns(options: UseChatTurnsOptions) {
               error: safeError(caught),
             };
           }
-        }),
-      );
+      };
+      if (selectedKey?.pool !== undefined) {
+        const results: ArenaResult[] = [];
+        for (const model of chosen) {
+          results.push(await runOne(model));
+        }
+        return results;
+      }
+      return Promise.all(chosen.map(runOne));
     },
     [
       session,

@@ -3,6 +3,8 @@
 This document is the plan for the desktop app on Windows. It does no work on its own.
 Read it, change it, then build it.
 
+Status: not started. See `docs/plans/01-windows-desktop.md` for the live plan and the open decisions.
+
 ## The goal
 
 The web app needs a browser and a server. A browser blocks a call to an MCP server that has no CORS

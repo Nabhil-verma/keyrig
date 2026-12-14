@@ -65,7 +65,7 @@ export interface SendChatOptions {
   /** The role of the person who sends the turn. */
   role?: RoleId;
   /** The daily counts of this super key. */
-  poolUsage?: { costUsd: number; requests: number; pricingKnown?: boolean };
+  poolUsage?: { costUsd: number; requests: number; pricingKnown?: boolean; unavailable?: boolean };
   /** The catalog price of a member model. */
   pricingFor?: (providerId: string, model: string) => Pricing | undefined;
   /** The catalog model ids of a member provider. Empty means unknown. */
@@ -204,7 +204,11 @@ export async function sendChat(options: SendChatOptions): Promise<ChatOutcome> {
   const usedAt = options.now?.() ?? Date.now();
   const at = new Date(usedAt).toISOString();
   if (keyId.length > 0) {
-    await vault.markUsed(keyId, usedAt);
+    try {
+      await vault.markUsed(keyId, usedAt);
+    } catch {
+      // A storage failure must not discard a paid answer or its cost event.
+    }
   }
 
   const usageEvent: UsageEvent = {
@@ -289,8 +293,22 @@ export async function sendPoolChat(options: SendChatOptions): Promise<ChatOutcom
     );
   }
 
-  const usage = options.poolUsage ?? { costUsd: 0, requests: 0, pricingKnown: true };
+  const usage = options.poolUsage ?? null;
+  const hasDailyLimit =
+    config.permissions.dailyCostUsd !== null || config.permissions.dailyRequests !== null;
+  if (hasDailyLimit && usage?.unavailable === true) {
+    throw poolFailure(
+      "pool_usage_unknown",
+      "keyrig cannot read the use of this super key. Sign in again, then try once more.",
+    );
+  }
   if (config.permissions.dailyCostUsd !== null) {
+    if (usage === null) {
+      throw poolFailure(
+        "pool_usage_missing",
+        "keyrig has no daily use for this super key, so it cannot check the limit. Sign in again, then try once more.",
+      );
+    }
     if (usage.pricingKnown === false) {
       throw poolFailure(
         "pool_cost_unknown",
@@ -304,14 +322,19 @@ export async function sendPoolChat(options: SendChatOptions): Promise<ChatOutcom
       );
     }
   }
-  if (
-    config.permissions.dailyRequests !== null &&
-    usage.requests >= config.permissions.dailyRequests
-  ) {
-    throw poolFailure(
-      "pool_request_limit",
-      "This super key reached its daily request limit. Change the limit or wait for the next UTC day.",
-    );
+  if (config.permissions.dailyRequests !== null) {
+    if (usage === null) {
+      throw poolFailure(
+        "pool_usage_missing",
+        "keyrig has no daily use for this super key, so it cannot check the limit. Sign in again, then try once more.",
+      );
+    }
+    if (usage.requests >= config.permissions.dailyRequests) {
+      throw poolFailure(
+        "pool_request_limit",
+        "This super key reached its daily request limit. Change the limit or wait for the next UTC day.",
+      );
+    }
   }
 
   const wantsTools = (options.tools?.length ?? 0) > 0;
@@ -393,7 +416,7 @@ export async function sendPoolChat(options: SendChatOptions): Promise<ChatOutcom
   }
 
   // A pool request uses only the member address. It never inherits the route address.
-  const { baseUrl: _routeBaseUrl, ...memberOptions } = options;
+  const { baseUrl: _routeBaseUrl, pricing: _routePricing, ...memberOptions } = options;
 
   let lastError: KeyrigError | null = null;
   for (const candidate of sortPoolCandidates(candidates, config.strategy)) {
@@ -424,7 +447,11 @@ export async function sendPoolChat(options: SendChatOptions): Promise<ChatOutcom
         poolId: poolKey.id,
         poolLabel: poolKey.label,
       });
-      await options.vault.markUsed(poolKey.id, now);
+      try {
+        await options.vault.markUsed(poolKey.id, now);
+      } catch {
+        // A storage failure must not discard a paid answer or its cost event.
+      }
       return {
         ...outcome,
         providerId: candidate.manifest.id,

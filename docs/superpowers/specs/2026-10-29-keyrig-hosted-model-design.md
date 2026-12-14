@@ -19,9 +19,11 @@ default. The hosted card is never chosen for a new chat.
 - The owner's Cloudflare API token never appears in the client bundle or the repository.
 - A clear error when the route is not configured. Never an uncapped fallback.
 
+Revision 2026-10-29: the owner added one shared access code. It is a gate, not an account.
+
 ## Non-goals
 
-- No accounts, no sign-in gate, no per-user billing, no usage dashboard.
+- No accounts and no per-user billing. A shared access code gates the route. There is no per-user identity.
 - No images, tools, reasoning, or a model beyond the three below.
 - No change to the BYOK providers, the vault, or the arena.
 

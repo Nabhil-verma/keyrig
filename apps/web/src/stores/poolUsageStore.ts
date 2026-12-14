@@ -19,6 +19,8 @@ export interface PoolUsageDay {
   requests: number;
   /** False when one call of the day had no price. */
   pricingKnown: boolean;
+  /** True when a write failed, so the stored count is not reliable. */
+  unavailable?: boolean;
 }
 
 interface PoolUsageRecord {
@@ -79,11 +81,17 @@ function readRecord(storage: StorageLike): PoolUsageRecord {
   );
 }
 
-function writeRecord(storage: StorageLike, record: PoolUsageRecord): void {
+let writeFailed = false;
+
+function writeRecord(storage: StorageLike, record: PoolUsageRecord): boolean {
   try {
     writeStoredDocument(storage, POOL_USAGE_STORAGE_KEY, POOL_USAGE_SCHEMA_VERSION, record);
+    writeFailed = false;
+    return true;
   } catch {
-    // A full storage must not stop a chat. The core still checks the session.
+    // A full storage must not stop a chat. The core must fail closed instead.
+    writeFailed = true;
+    return false;
   }
 }
 
@@ -94,14 +102,15 @@ export function readPoolUsage(
   day: string = utcDay(),
 ): PoolUsageDay {
   const record = readRecord(storage);
-  return (
-    record.pools[poolId]?.find((entry) => entry.day === day) ?? {
-      day,
-      costUsd: 0,
-      requests: 0,
-      pricingKnown: true,
-    }
-  );
+  const found = record.pools[poolId]?.find((entry) => entry.day === day) ?? null;
+  if (writeFailed) {
+    return {
+      ...(found ?? { day, costUsd: 0, requests: 0 }),
+      pricingKnown: false,
+      unavailable: true,
+    };
+  }
+  return found ?? { day, costUsd: 0, requests: 0, pricingKnown: true };
 }
 
 /** Add one member call to a super key. Returns the new day record. */
@@ -124,6 +133,8 @@ export function addPoolUsage(
   record.pools[poolId] = [...days.filter((entry) => entry.day !== day), next]
     .sort((left, right) => (left.day < right.day ? -1 : 1))
     .slice(-MAX_DAYS);
-  writeRecord(storage, record);
+  if (!writeRecord(storage, record)) {
+    return { ...next, pricingKnown: false, unavailable: true };
+  }
   return next;
 }

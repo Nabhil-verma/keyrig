@@ -79,11 +79,22 @@ function readDays(storage: StorageLike): SpendDay[] {
   );
 }
 
-function writeDays(storage: StorageLike, days: SpendDay[]): void {
+let writeFailed = false;
+
+/** True when the last spend write failed. The screen must then stop paid calls. */
+export function spendWriteFailed(): boolean {
+  return writeFailed;
+}
+
+function writeDays(storage: StorageLike, days: SpendDay[]): boolean {
   try {
     writeStoredDocument(storage, SPEND_STORAGE_KEY, SPEND_SCHEMA_VERSION, { days });
+    writeFailed = false;
+    return true;
   } catch {
-    // A full storage must not stop a chat. The session still counts the spend.
+    // A full storage must not stop a chat. The screen must fail closed instead.
+    writeFailed = true;
+    return false;
   }
 }
 

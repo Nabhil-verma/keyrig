@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyrigScene } from "@keyrig/core";
-import { Icon } from "./ui/Icon";
+import { Icon } from "../ui/Icon";
 
 /**
  * keyrig renders the scene. The model sends data only, so a scene cannot run

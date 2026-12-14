@@ -61,6 +61,10 @@ The docs are restored. The folder holds 25 Markdown files and two reference imag
 
 ## 3. File map
 
+> Placement note (2026-12-07): `chatTurnHelpers.ts` now lives in `src/lib/`, and the three
+> WebGL renderers now live in `src/components/scene/`. The tables below keep the names
+> from the audit date.
+
 ### 3.1 Repository root
 
 | File | Purpose |

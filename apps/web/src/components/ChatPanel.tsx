@@ -4,7 +4,7 @@ import type { AgentApprovalRequest } from "@keyrig/core";
 import { formatUsd } from "@keyrig/providers";
 import { ApprovalCard } from "./ApprovalDialog";
 import { ErrorCard } from "./ErrorCard";
-import { SceneView } from "./SceneView";
+import { SceneView } from "./scene/SceneView";
 import { ToolTrace } from "./ToolTrace";
 import { applyToken, findToken } from "../lib/composerTokens";
 import { takePendingPrompt, USE_PROMPT_EVENT } from "../lib/pendingPrompt";

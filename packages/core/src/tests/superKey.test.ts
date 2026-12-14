@@ -281,6 +281,7 @@ describe("a native super key", () => {
       { permissions: { expiresAt: "2020-01-01T00:00:00.000Z" }, code: "pool_expired" },
       { permissions: { dailyCostUsd: 1 }, code: "pool_cost_limit", options: { poolUsage: { costUsd: 2, requests: 1, pricingKnown: true } } },
       { permissions: { dailyRequests: 1 }, code: "pool_request_limit", options: { poolUsage: { costUsd: 0, requests: 2, pricingKnown: true } } },
+      { permissions: { dailyRequests: 1 }, code: "pool_usage_missing" },
     ];
 
     for (const item of cases) {

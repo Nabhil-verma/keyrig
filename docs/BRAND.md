@@ -1,8 +1,8 @@
 # Brand
 
 The logo kit is the source of the brand. The kit files are in
-`apps/web/public/brand`. The React mark is in `apps/web/src/ui/BrandMark.tsx`.
-The header lockup is in `apps/web/src/ui/BrandLockup.tsx`.
+`apps/web/public/brand`. The React mark is in `apps/web/src/components/ui/BrandMark.tsx`.
+The header lockup is in `apps/web/src/components/ui/BrandLockup.tsx`.
 
 ## BR-01. Colors
 

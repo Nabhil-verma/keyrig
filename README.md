@@ -195,7 +195,7 @@ Run the full test suite with one command:
 npm test
 ```
 
-The suite runs **614 tests in 64 files**. It replays recorded provider traffic. It needs no network and
+The suite runs **621 tests in 65 files**. It replays recorded provider traffic. It needs no network and
 no key. It covers the vault, the providers, the core, the guard prompt, the budget, the app stores, the
 tool sandbox, the backend and the offline shell.
 

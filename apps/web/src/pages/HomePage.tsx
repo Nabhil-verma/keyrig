@@ -13,7 +13,7 @@ import { BUILTIN_MANIFESTS } from "@keyrig/providers";
 import { SiteFooter, SiteHeader } from "../app/SiteChrome";
 import { Link } from "../app/router";
 import { EASE_OUT, fadeUp, stagger } from "../lib/motion";
-import { KeyRigObject } from "../components/KeyRigObject";
+import { KeyRigObject } from "../components/scene/KeyRigObject";
 import { Icon, type IconName } from "../components/ui/Icon";
 
 /** The three nodes of the routing visual. Each node has one example answer. */

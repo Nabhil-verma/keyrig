@@ -1,6 +1,6 @@
 # keyrig for Windows: Master Plan
 
-Status: DRAFT 2 for owner review  
+Status: DRAFT 2 for owner review. Not started. See `docs/plans/01-windows-desktop.md` for the live plan.
 Date: 2026-11-06  
 Scope: Planning only. No code is modified in this document.  
 Style: ASD-STE100 (Simplified Technical English).  
@@ -362,11 +362,11 @@ Options:
 
 | Option | Description | Effect on D-04 / PR-01 / PR-05 |
 |--------|-------------|--------------------------------|
-| **M-A** | Static, cryptographically signed JSON index on CDN. App only downloads. Sends zero user data. | Preserves D-04 and PR-05. Best fit. |
+| **M-A** | Static, cryptographically signed JSON index on CDN. App only downloads. Sends zero user data. | Preserves D-04 and PR-05. Superseded by D-19. |
 | M-B | Live dynamic backend with user accounts. | Violates D-04. Requires new privacy and security architecture. |
 | M-C | Optional marketplace module. Disabled by default. Core stays server-free. | Preserves core promise. Increases complexity. |
 
-**WD-04: Start with M-A (static signed index).** Move to M-C only if user accounts become mandatory. [OPEN: owner decision]
+**WD-04: Superseded by D-07 and D-19.** The marketplace uses the live backend (M-B). A package still needs a hash. Signatures and the publisher recovery-email gate are open work.
 
 Marketplace safety rules:
 - Every package requires a cryptographic signature and hash verification.
@@ -735,7 +735,7 @@ gantt
 - Native approval notifications.
 - Artifact canvas desktop file actions.
 - Local user roles (Owner and Guest profiles).
-- Marketplace v1 (static signed index).
+- Marketplace v1 (live backend, M-B).
 
 ### 18.6 Phase 5: Sandboxed agents (2 months)
 - S-1 Job Object process isolation. Optional S-4 WSL2 execution.
@@ -770,7 +770,7 @@ gantt
 | **WD-01** | Use Tauri 2 as desktop framework? | Yes. Minimal installer size, strong native Rust security. | [Approved] |
 | **WD-02** | Enforce all native access via Platform Port? | Yes. Isolates UI from native platform details. | [Approved] |
 | **WD-03** | Windows logon is default unlock; Hello/Lock optional? | Yes. Balances security and user convenience. | [Pending Owner Input] |
-| **WD-04** | Marketplace begins as static signed index? | Yes. Preserves zero-server architectural rule (D-04). | [Approved] |
+| **WD-04** | Marketplace begins as static signed index? | Superseded. Use the live backend (M-B). | [Superseded by D-07 and D-19] |
 | **WD-05** | Provide local roles only (defer online administration)? | Yes. Preserves single-user design (D-06). | [Approved] |
 | **WD-06** | Use S-1 Job Object sandbox for Phase 5 agent? | Yes. Broad compatibility across all Windows editions. | [Pending Owner Input] |
 | **WD-07** | Sign all public production installers? | Yes. Essential for SmartScreen reputation. | [Pending Owner Input] |
@@ -779,8 +779,10 @@ gantt
 | **WD-10** | Anonymous update checks compliant with PR-05? | Yes, provided checks are toggleable and send zero personal data. | [Approved] |
 
 Formal decision records to register upon approval:
-- **D-07**: Desktop shell uses Tauri 2; Windows Credential Manager serves as desktop key store.
-- **D-08**: Any network service feature requires an independent decision record and privacy audit.
+- **D-18**: Desktop shell uses Tauri 2. The OS keychain is a later phase.
+- **D-19**: The marketplace uses the live backend (M-B).
+- **D-20**: A backend mutation checks its origin.
+- A new network service needs its own decision record and a privacy audit.
 
 ---
 
@@ -794,14 +796,14 @@ Formal decision records to register upon approval:
 | `docs/SANDBOX.md` | S-1 isolation rules, command allow-list, and deny-list definitions. |
 | `docs/MARKETPLACE.md` | Static index schema, package signing, and permission declarations. |
 | `docs/RELEASE.md` | Release steps, code signing pipeline, and rollback procedures. |
-| `docs/DECISIONS.md` | Formal record of D-07 and future desktop decisions. |
+| `docs/DECISIONS.md` | Formal record of D-18 and later desktop decisions. |
 | `AGENTS.md` | Rules for contributors and agents working on desktop code. |
 
 ---
 
 ## 22. Phase 0: First 10 implementation tasks
 
-1. Record `D-07` in `docs/DECISIONS.md`.
+1. Record `D-18` in `docs/DECISIONS.md`.
 2. Author `docs/PLATFORM_PORT.md` with complete TypeScript interface definitions.
 3. Initialize `apps/desktop` as an empty Tauri 2 project using `npm create tauri-app@latest`.
 4. Configure `apps/desktop/tauri.conf.json` to load static assets from `apps/web/dist`.
@@ -833,10 +835,12 @@ Formal decision records to register upon approval:
 
 ## 24. Owner review checklist
 
-- [ ] **Section 3**: Technology choice of Tauri 2 is confirmed.
-- [ ] **Section 8.3 & 8.4**: Resolution of conflicts with D-04 and D-06 accepted.
-- [ ] **Section 11**: S-1 sandbox rules and isolation constraints approved.
-- [ ] **Section 14**: Code signing strategy and provider chosen.
+Status: pending owner review. Do not start Phase 1 until WD-03, WD-06 and WD-07 have an answer.
+
+- [x] **Section 3**: Technology choice of Tauri 2 is confirmed (WD-01).
+- [x] **Section 8.3 & 8.4**: D-07 and D-19 replace the M-A marketplace choice. Local roles are approved (WD-05).
+- [ ] **Section 11**: S-1 sandbox rules and isolation constraints approved (WD-06).
+- [ ] **Section 14**: Code signing strategy and provider chosen (WD-07).
 - [ ] **Section 18**: Phased roadmap timeline accepted.
 - [ ] **Section 20**: Open decisions (WD-03, WD-06, WD-07) reviewed.
 - [ ] Additional requirements or modifications: _______________________

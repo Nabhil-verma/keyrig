@@ -91,7 +91,6 @@ The workspace screen keeps each large part of its layout in one file here.
 | `useChatTurns.ts` | The chat turns: one answer, one agent turn and the arena run. |
 | `useSpendTracking.ts` | The spend of the day from the usage bus (CO-02, CO-04). |
 | `useUndoDelete.ts` | The timer and the record for the undo bar. |
-| `chatTurnHelpers.ts` | The error shape helper, the sent-text filter and the key read. |
 
 ### pages/
 
@@ -107,7 +106,7 @@ The workspace screen keeps each large part of its layout in one file here.
 
 ### components/
 
-Each component shows one part of the workspace.
+Each component shows one part of a screen.
 
 | File | What it does |
 |---|---|
@@ -123,15 +122,24 @@ Each component shows one part of the workspace.
 | `OutboundPanel.tsx` | The inspector: what leaves the device and the spend of the day. |
 | `ProfilePanel.tsx` | The profile: provider, model, key, base URL and budget. |
 | `RolesPanel.tsx` | The role list and the role assignment. |
-| `SceneView.tsx` | The three.js renderer for a `KeyrigScene`. It loads on demand. |
-| `KeyRigObject.tsx` | The three.js key rig in the landing hero. It loads on demand. |
-| `VaultScene.tsx` | The three.js vault scene on the Home page. It loads on demand. |
 | `Shelf.tsx` | The setup drawer with the keys, the super keys, the profile and the roles. |
+| `ScrollActions.tsx` | The two actions that appear after the visitor scrolls past the hero. |
 | `BackendPanel.tsx` | The optional shared account: sign-up, sign-in, the role and the role list (D-07, Phase 3). |
 | `ToolStudio.tsx` | The local tool list, the form, the agent draft, the import and the test run. |
 | `ToolWarningDialog.tsx` | The required tool warning with the permission list and the confirm box. |
 | `ToolTrace.tsx` | The record of the tool calls under one answer. |
 | `WorkspacePanel.tsx` | The browser workspace: the file list and the editor. |
+
+### components/scene/
+
+These files draw with three.js. Each one loads on demand, so a page without a
+scene pays nothing.
+
+| File | What it does |
+|---|---|
+| `SceneView.tsx` | The three.js renderer for a `KeyrigScene`. |
+| `KeyRigObject.tsx` | The three.js key rig in the landing hero. |
+| `VaultScene.tsx` | The three.js vault scene on the Home page. |
 
 ### components/ui/
 
@@ -181,6 +189,7 @@ These files are pure helpers. They save nothing and they render nothing.
 | File | What it does |
 |---|---|
 | `autoLock.ts` | The idle and hidden-tab rules for the vault lock (B8 #4). |
+| `chatTurnHelpers.ts` | The error shape helper, the sent-text filter and the key read. |
 | `composerTokens.ts` | Parse `@` and `/` in the composer and add a file to the prompt (CX-04). |
 | `dashboard.ts` | The pure parts of the Home dashboard: the recent chats, the arena runs and the week cost (CO-02, UX-01). |
 | `keyModel.ts` | The one 3D key model. The hero plate and the vault scene build the same key (BR-02). |

@@ -41,6 +41,8 @@ export interface ArenaRun {
 
 export interface ArenaResult {
   model: string;
+  /** UX-01: the prompt that made this answer. An old saved result has none. */
+  prompt?: string;
   text: string;
   durationMs: number;
   costUsd: number;

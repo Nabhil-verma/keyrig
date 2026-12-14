@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { buildKeyModel, KEY_CYAN, KEY_DEEP } from "../lib/keyModel";
+import { buildKeyModel, KEY_CYAN, KEY_DEEP } from "../../lib/keyModel";
 
 /** The camera sits here, and the key is scaled to a share of the frame. */
 const CAMERA_Z = 6;

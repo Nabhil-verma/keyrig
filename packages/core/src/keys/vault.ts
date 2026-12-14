@@ -94,6 +94,42 @@ export interface VaultOptions {
 
 export type VaultState = "empty" | "locked" | "unlocked";
 
+function vaultCorrupt(): KeyrigError {
+  return KeyrigError.fromCategory("invalid_request", {
+    code: "vault_corrupt",
+    message: "keyrig cannot read the key vault. The data is damaged.",
+    action: "check_settings",
+  });
+}
+
+/** Only a record with every field is safe to load. A bad record is corruption. */
+function readKeyRecord(value: unknown): KeyRecord | null {
+  if (value === null || typeof value !== "object") {
+    return null;
+  }
+  const item = value as Partial<KeyRecord>;
+  if (
+    typeof item.id !== "string" ||
+    typeof item.label !== "string" ||
+    typeof item.providerId !== "string" ||
+    typeof item.secret !== "string" ||
+    typeof item.last4 !== "string" ||
+    typeof item.createdAt !== "string"
+  ) {
+    return null;
+  }
+  if (item.lastUsedAt !== undefined && typeof item.lastUsedAt !== "string") {
+    return null;
+  }
+  if (item.projectId !== undefined && typeof item.projectId !== "string") {
+    return null;
+  }
+  if (item.pool !== undefined && (item.pool === null || typeof item.pool !== "object")) {
+    return null;
+  }
+  return item as KeyRecord;
+}
+
 function toBase64(bytes: Uint8Array): string {
   let text = "";
   for (const byte of bytes) {
@@ -211,7 +247,16 @@ export class KeyVault {
         message: "keyrig has no key vault. Create one with a passphrase.",
       });
     }
-    const salt = fromBase64(blob.salt);
+    let salt: Uint8Array;
+    let iv: Uint8Array;
+    let ciphertext: Uint8Array;
+    try {
+      salt = fromBase64(blob.salt);
+      iv = fromBase64(blob.iv);
+      ciphertext = fromBase64(blob.ciphertext);
+    } catch {
+      throw vaultCorrupt();
+    }
     // KS-02: read the work factor from the record, so an imported vault still
     // opens. A count outside the range is an error, never a fallback.
     if (!isSupportedWorkFactor(blob.iterations)) {
@@ -226,9 +271,9 @@ export class KeyVault {
     let plaintext: ArrayBuffer;
     try {
       plaintext = await this.#crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: toArrayBuffer(fromBase64(blob.iv)) },
+        { name: "AES-GCM", iv: toArrayBuffer(iv) },
         key,
-        toArrayBuffer(fromBase64(blob.ciphertext)),
+        toArrayBuffer(ciphertext),
       );
     } catch {
       throw KeyrigError.fromCategory("auth", {
@@ -256,9 +301,11 @@ export class KeyVault {
       });
     }
 
-    this.#items = (parsed as KeyRecord[]).filter(
-      (item) => item !== null && typeof item === "object" && typeof item.id === "string",
-    );
+    const records = parsed.map(readKeyRecord);
+    if (records.some((item) => item === null)) {
+      throw vaultCorrupt();
+    }
+    this.#items = records as KeyRecord[];
     this.#key = key;
     this.#salt = salt;
     this.#activeIterations = iterations;
@@ -310,21 +357,23 @@ export class KeyVault {
   async saveInternalSecret(name: string, secret: string): Promise<void> {
     const items = this.#requireItems();
     const id = `aux:${name}`;
+    const value = secret.trim();
     const existing = items.find((item) => item.id === id);
-    if (existing) {
-      existing.secret = secret;
-      existing.last4 = secret.slice(-4);
-    } else {
-      items.push({
-        id,
-        label: `secret:${name}`,
-        providerId: AUX_PROVIDER_ID,
-        secret,
-        last4: secret.slice(-4),
-        createdAt: new Date(this.#now()).toISOString(),
-      });
-    }
-    await this.persist();
+    await this.#commit(() => {
+      if (existing) {
+        existing.secret = value;
+        existing.last4 = value.slice(-4);
+      } else {
+        items.push({
+          id,
+          label: `secret:${name}`,
+          providerId: AUX_PROVIDER_ID,
+          secret: value,
+          last4: value.slice(-4),
+          createdAt: new Date(this.#now()).toISOString(),
+        });
+      }
+    });
   }
 
   /** null when the vault is locked or the secret is absent. */
@@ -345,8 +394,9 @@ export class KeyVault {
     if (index === -1) {
       return;
     }
-    items.splice(index, 1);
-    await this.persist();
+    await this.#commit(() => {
+      items.splice(index, 1);
+    });
   }
 
   async addKey(input: KeyInput): Promise<KeyView> {
@@ -359,18 +409,20 @@ export class KeyVault {
         action: "check_settings",
       });
     }
+    const secret = input.secret.trim();
     const record: KeyRecord = {
       id: this.#randomId(),
       label: input.label.trim(),
       providerId: input.providerId,
-      secret: input.secret,
-      last4: input.secret.slice(-4),
+      secret,
+      last4: secret.slice(-4),
       createdAt: new Date(this.#now()).toISOString(),
       ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
     };
-    items.push(record);
-    await this.persist();
-    return this.#view(record);
+    return this.#commit(() => {
+      items.push(record);
+      return this.#view(record);
+    });
   }
 
   /**
@@ -389,9 +441,10 @@ export class KeyVault {
       createdAt: new Date(this.#now()).toISOString(),
       pool: normalizeSuperKeyConfig(input.config),
     };
-    items.push(record);
-    await this.persist();
-    return this.#view(record);
+    return this.#commit(() => {
+      items.push(record);
+      return this.#view(record);
+    });
   }
 
   /** Change the label or the permissions of a super key. Its id does not change. */
@@ -405,27 +458,28 @@ export class KeyVault {
         action: "check_key",
       });
     }
-    if (input.label !== undefined) {
-      this.#validateLabel(input.label);
-      const duplicate = items.some(
-        (candidate) =>
-          candidate.id !== id && candidate.label.trim().toLowerCase() === input.label?.trim().toLowerCase(),
-      );
-      if (duplicate) {
-        throw KeyrigError.fromCategory("invalid_request", {
-          code: "duplicate_key_label",
-          message: "Another key has this label. Use a different label.",
-          action: "check_settings",
-        });
+    return this.#commit(() => {
+      if (input.label !== undefined) {
+        this.#validateLabel(input.label);
+        const duplicate = items.some(
+          (candidate) =>
+            candidate.id !== id && candidate.label.trim().toLowerCase() === input.label?.trim().toLowerCase(),
+        );
+        if (duplicate) {
+          throw KeyrigError.fromCategory("invalid_request", {
+            code: "duplicate_key_label",
+            message: "Another key has this label. Use a different label.",
+            action: "check_settings",
+          });
+        }
+        item.label = input.label.trim();
       }
-      item.label = input.label.trim();
-    }
-    if (input.config !== undefined) {
-      this.#validateSuperKeyConfig(input.config);
-      item.pool = normalizeSuperKeyConfig(input.config);
-    }
-    await this.persist();
-    return this.#view(item);
+      if (input.config !== undefined) {
+        this.#validateSuperKeyConfig(input.config);
+        item.pool = normalizeSuperKeyConfig(input.config);
+      }
+      return this.#view(item);
+    });
   }
 
   /** KS-05: replace a key without a change to open chats. The id does not change. */
@@ -453,10 +507,11 @@ export class KeyVault {
         action: "check_key",
       });
     }
-    item.secret = secret.trim();
-    item.last4 = item.secret.slice(-4);
-    await this.persist();
-    return this.#view(item);
+    return this.#commit(() => {
+      item.secret = secret.trim();
+      item.last4 = item.secret.slice(-4);
+      return this.#view(item);
+    });
   }
 
   async markUsed(id: string, at: number = this.#now()): Promise<void> {
@@ -465,8 +520,9 @@ export class KeyVault {
     if (!item) {
       return;
     }
-    item.lastUsedAt = new Date(at).toISOString();
-    await this.persist();
+    await this.#commit(() => {
+      item.lastUsedAt = new Date(at).toISOString();
+    });
   }
 
   async deleteKey(id: string): Promise<void> {
@@ -475,8 +531,9 @@ export class KeyVault {
     if (index === -1) {
       return;
     }
-    items.splice(index, 1);
-    await this.persist();
+    await this.#commit(() => {
+      items.splice(index, 1);
+    });
   }
 
   async changePassphrase(current: string, next: string): Promise<void> {
@@ -493,6 +550,21 @@ export class KeyVault {
     this.#key = await this.#deriveKey(next, this.#salt, this.#iterations);
     this.#activeIterations = this.#iterations;
     await this.persist();
+  }
+
+  /** B8: restore the records when a write fails, so memory and storage agree. */
+  async #commit<T>(change: () => T): Promise<T> {
+    const items = this.#requireItems();
+    const snapshot = items.map((item) => ({ ...item }));
+    try {
+      const result = change();
+      await this.persist();
+      return result;
+    } catch (error) {
+      items.length = 0;
+      items.push(...snapshot);
+      throw error;
+    }
   }
 
   /** Encrypt the key records and write the blob. The plain data never reaches storage. */

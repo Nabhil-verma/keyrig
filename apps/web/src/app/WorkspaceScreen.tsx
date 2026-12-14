@@ -54,7 +54,7 @@ import { Icon } from "../components/ui/Icon";
 import { Workspace, type WorkspaceFile } from "../stores/workspace";
 import { browserStorage } from "../lib/storage";
 import { shouldAutoLock } from "../lib/autoLock";
-import { safeError } from "./workspace/chatTurnHelpers";
+import { safeError } from "../lib/chatTurnHelpers";
 import { useChatRoute } from "./workspace/useChatRoute";
 import { useChatThreads } from "./workspace/useChatThreads";
 import { useChatTurns } from "./workspace/useChatTurns";
@@ -199,6 +199,7 @@ export default function App() {
   /** CO-02: the day budget, the warning and the stop. */
   const budget = budgetState(spend.spentToday, settings.dailyBudgetUsd, spend.todayPricingKnown);
   const budgetStop = budget.level === "blocked" && !overBudget;
+  const storageBlocked = spend.storageFailed && budget.limitUsd !== null;
   const theme = settings.theme === "light" ? "light" : "dark";
 
   const filteredThreads = useMemo(() => {
@@ -238,6 +239,9 @@ export default function App() {
     if (budgetStop) {
       return budgetMessage(budget) ?? "The daily budget is spent.";
     }
+    if (storageBlocked) {
+      return "keyrig cannot save the spend record. Free some browser storage, then try again.";
+    }
     if (needsKey && providerKeys.length === 0) {
       return `Add a key for ${manifest.displayName}.`;
     }
@@ -273,6 +277,7 @@ export default function App() {
     session !== null &&
     can(role, "chat.send") &&
     !budgetStop &&
+    !storageBlocked &&
     (!needsKey || (providerKeys.length > 0 && keyId.length > 0)) &&
     (manifest.accountIdBaseUrl === undefined || (selectedKey?.projectId?.trim().length ?? 0) > 0) &&
     modelId.trim().length > 0 &&
@@ -313,8 +318,12 @@ export default function App() {
     onOpenRoute: () => setRouteOpen(true),
   });
 
-  const runArenaTurn = async (prompt: string, chosen: string[]): Promise<ArenaResult[]> => {
-    const results = await runArena(prompt, chosen);
+  const runArenaTurn = async (
+    prompt: string,
+    chosen: string[],
+    signal?: AbortSignal,
+  ): Promise<ArenaResult[]> => {
+    const results = await runArena(prompt, chosen, signal);
     setArenaRun({ prompt, at: new Date().toISOString(), results });
     return results;
   };
@@ -535,6 +544,7 @@ export default function App() {
         onExport={exportThread}
         onShareReceipt={shareReceipt}
         onToggleTheme={() => writeSettings({ theme: theme === "dark" ? "light" : "dark" })}
+        onOpenKeys={() => setShelf({ open: true, tab: "keys" })}
         onSignOut={signOut}
       />
 
