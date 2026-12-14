@@ -4129,3 +4129,255 @@ body::after {
     flex-direction: column;
   }
 }
+
+/* ==========================================================================
+   Public pages: the type and space token pass.
+   The sections and the story do not change.
+   ========================================================================== */
+
+.topbar {
+  min-height: 64px;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-6);
+}
+
+.brand-pill {
+  font-size: var(--text-2xs);
+}
+
+.site-nav {
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+}
+
+.nav-link {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+}
+
+.nav-pill {
+  border-radius: var(--radius-control);
+}
+
+.topbar-meta {
+  gap: var(--space-2);
+}
+
+.eyebrow {
+  font-size: var(--text-2xs);
+}
+
+.lead {
+  max-width: 58ch;
+  font-size: var(--text-lg);
+  line-height: var(--leading-body);
+  color: var(--text-soft);
+}
+
+.page-main {
+  max-width: 1200px;
+  padding-inline: var(--space-6);
+}
+
+.page-hero {
+  max-width: 760px;
+  padding-top: var(--space-12);
+}
+
+.page-hero h1,
+.security-hero h1 {
+  margin: var(--space-3) 0;
+  font-size: clamp(var(--text-2xl), 4.4vw, var(--text-3xl));
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.security-hero {
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: var(--space-8);
+  padding-top: var(--space-12);
+}
+
+.shield-drawing {
+  width: 180px;
+}
+
+.section {
+  padding-top: var(--space-12);
+}
+
+.text-link {
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.hero-actions {
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.site .hint {
+  font-size: var(--text-xs);
+}
+
+.site .chip {
+  font-size: var(--text-2xs);
+}
+
+.provider-grid {
+  gap: var(--space-4);
+  padding: var(--space-8) 0 var(--space-12);
+}
+
+.provider-card {
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+}
+
+.provider-head {
+  gap: var(--space-3);
+}
+
+.provider-head h2 {
+  font-size: var(--text-lg);
+}
+
+.provider-glyph {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+}
+
+.provider-facts {
+  gap: var(--space-3) var(--space-4);
+}
+
+.provider-facts dt {
+  font-size: var(--text-2xs);
+}
+
+.provider-facts dd {
+  font-size: var(--text-sm);
+}
+
+.principles {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--space-4);
+}
+
+.principle {
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+}
+
+.principle-id {
+  font-size: var(--text-2xs);
+}
+
+.principle h2 {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.principle p {
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.vault-panel {
+  gap: var(--space-8);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+}
+
+.band-list,
+.vault-panel .band-list {
+  font-size: var(--text-base);
+}
+
+.site-footer {
+  max-width: 1240px;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  font-size: var(--text-2xs);
+}
+
+.footer-links {
+  gap: var(--space-3);
+}
+
+.market-page,
+.requests-page {
+  width: min(1120px, 100%);
+  gap: var(--space-6);
+  padding: var(--space-10) var(--space-6) var(--space-12);
+}
+
+.market-grid {
+  gap: var(--space-4);
+}
+
+.market-card {
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+}
+
+.market-card-head strong,
+.market-publish h2,
+.request-form h2 {
+  font-size: var(--text-lg);
+}
+
+.market-card > p,
+.market-publish > p,
+.request-form > p {
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.market-publish,
+.request-form {
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .page-main {
+    padding-inline: var(--space-4);
+  }
+
+  .page-hero,
+  .security-hero {
+    padding-top: var(--space-10);
+  }
+
+  .security-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .shield-drawing {
+    width: 140px;
+    justify-self: start;
+  }
+
+  .market-page,
+  .requests-page {
+    padding: var(--space-6) var(--space-4) var(--space-10);
+  }
+
+  .site-footer {
+    flex-wrap: wrap;
+    padding: var(--space-4);
+  }
+}
