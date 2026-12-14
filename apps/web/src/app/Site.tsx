@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig, motion, useScroll, useSpring } from "framer-motion";
+import { useReducedMotionPreference } from "../lib/motion";
 import { HomePage } from "../pages/HomePage";
 import { SecurityPage } from "../pages/SecurityPage";
 
@@ -19,7 +20,6 @@ import { Link, useRoute, type Route } from "./router";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
 import { EASE_OUT } from "../lib/motion";
 import { ScrollActions } from "../components/ScrollActions";
-import { useSettings } from "../stores/settings";
 
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
@@ -79,7 +79,7 @@ function renderPage(route: Route) {
 export function Site() {
   const route = useRoute();
   const onWorkspace = route === "/app" || route.startsWith("/app/");
-  const settings = useSettings();
+  const reducedMotion = useReducedMotionPreference();
   /** Mount the workspace on the first /app visit, then keep its state. */
   const [workspaceReady, setWorkspaceReady] = useState(onWorkspace);
 
@@ -90,7 +90,7 @@ export function Site() {
   }, [onWorkspace]);
 
   return (
-    <MotionConfig reducedMotion={settings.motion === "reduced" ? "always" : "user"}>
+    <MotionConfig reducedMotion={reducedMotion ? "always" : "never"}>
       <ScrollProgress />
       {route === "/" ? <ScrollActions /> : null}
       {workspaceReady ? (

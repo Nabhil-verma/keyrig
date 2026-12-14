@@ -16,6 +16,23 @@ async function signIn(page: Page, username: string): Promise<void> {
   await expect(page.locator(".status-chip")).toContainText(username);
 }
 
+test("the public home stops the route deck and ticker under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.waitForTimeout(300);
+
+  const ticker = page.locator(".hp-ticker-track");
+  await expect(ticker).toBeAttached();
+  expect(await ticker.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+
+  const card = page.locator(".hp-card").first();
+  const before = await card.evaluate((element) => getComputedStyle(element).transform);
+  await page.locator("#rig").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const after = await card.evaluate((element) => getComputedStyle(element).transform);
+  expect(after).toBe(before);
+});
+
 test("PR-01 /settings redirects to the signed-in settings page", async ({ page }) => {
   const username = `sroute${Date.now().toString(36)}`;
   await page.goto("/settings");
