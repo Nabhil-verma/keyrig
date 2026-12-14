@@ -245,12 +245,16 @@ export async function sendChat(options: SendChatOptions): Promise<ChatOutcome> {
   };
 }
 
-function poolFailure(code: string, message: string): KeyrigError {
+function poolFailure(
+  code: string,
+  message: string,
+  action: "check_settings" | "retry" = "check_settings",
+): KeyrigError {
   return KeyrigError.fromCategory("invalid_request", {
     code,
     message,
-    retryable: false,
-    action: "check_settings",
+    retryable: action === "retry",
+    action,
   });
 }
 
@@ -299,14 +303,16 @@ export async function sendPoolChat(options: SendChatOptions): Promise<ChatOutcom
   if (hasDailyLimit && usage?.unavailable === true) {
     throw poolFailure(
       "pool_usage_unknown",
-      "keyrig cannot read the use of this super key. Sign in again, then try once more.",
+      "keyrig cannot save the daily use of this super key. Free some browser storage, then try again.",
+      "retry",
     );
   }
   if (config.permissions.dailyCostUsd !== null) {
     if (usage === null) {
       throw poolFailure(
         "pool_usage_missing",
-        "keyrig has no daily use for this super key, so it cannot check the limit. Sign in again, then try once more.",
+        "keyrig cannot read the daily use of this super key, so it cannot check the limit. Free some browser storage, then try again.",
+        "retry",
       );
     }
     if (usage.pricingKnown === false) {
@@ -326,7 +332,8 @@ export async function sendPoolChat(options: SendChatOptions): Promise<ChatOutcom
     if (usage === null) {
       throw poolFailure(
         "pool_usage_missing",
-        "keyrig has no daily use for this super key, so it cannot check the limit. Sign in again, then try once more.",
+        "keyrig cannot read the daily use of this super key, so it cannot check the limit. Free some browser storage, then try again.",
+        "retry",
       );
     }
     if (usage.requests >= config.permissions.dailyRequests) {

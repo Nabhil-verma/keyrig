@@ -18,7 +18,7 @@ Read `docs/PRODUCT_RULES.md`. Rules PR-01 to PR-05 are not optional.
 
 ## Writing Rules
 Read `docs/STYLE.md`. Write all UI text, docs, and error text in ASD-STE100 style:
-- Short sentences (20 words or fewer).
+- Use 20 words or fewer for an instruction. Use 25 words or fewer for a description.
 - Active voice and simple present tense.
 - One word for one meaning. No idioms.
 - An error message must state: what happened, and one action to fix it.
@@ -62,6 +62,8 @@ Read `docs/MAP.md`. Put each new file in the folder naming its role:
 | `packages/core/src/agent/` | The agent loop, the tools, the prompt and the commit call |
 | `packages/core/src/chat/` | The chat turn, the model list, the usage and the budget |
 | `docs/plans/` | One plan for work that is not executed |
+| `docs/archive/` | A dated record that is no longer current |
+| `docs/design/` | A design record |
 
 ## Key Safety and Security
 - Use PBKDF2-SHA256 with 600,000 iterations to derive vault keys.

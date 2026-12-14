@@ -102,6 +102,7 @@ cp apps/web/.env.example apps/web/.env
 | ----------------------- | ------------------------------------------------------------------- |
 | `VITE_GOOGLE_CLIENT_ID` | Optional public client ID for the Google recovery email flow.       |
 | `VITE_GITHUB_CLIENT_ID` | Optional public client ID for the relayed GitHub device flow. It needs the hosted Worker. |
+| `GITHUB_CLIENT_ID` | The server client ID of the Worker GitHub relay. The relay refuses every call when it is empty. |
 
 WARNING: Never place a private key, a client secret or an API credential in an environment file.
 
@@ -195,7 +196,7 @@ Run the full test suite with one command:
 npm test
 ```
 
-The suite runs **621 tests in 65 files**. It replays recorded provider traffic. It needs no network and
+The suite runs **631 tests in 65 files**. It replays recorded provider traffic. It needs no network and
 no key. It covers the vault, the providers, the core, the guard prompt, the budget, the app stores, the
 tool sandbox, the backend and the offline shell.
 
@@ -271,7 +272,8 @@ Follow these contribution guidelines:
 | [docs/CONNECTIONS.md](docs/CONNECTIONS.md)     | Google account recovery and GitHub device-flow integration.             |
 | [docs/DECISIONS.md](docs/DECISIONS.md)         | Architecture decision records and product rationale.                    |
 | [docs/INSPIRED_BY.md](docs/INSPIRED_BY.md)     | Open-source inspirations for keyrig.                                    |
-| [docs/AUDIT.md](docs/AUDIT.md)                 | Repository audit and current state.                                     |
+| [docs/archive/](docs/archive/)                 | Dated records. The audit from 2026-12-06 and the old desktop note.      |
+| [docs/design/](docs/design/)                   | Design records, such as the hosted model design.                        |
 | [docs/plans/](docs/plans/)                     | Plans that are not executed.                                            |
 
 ---

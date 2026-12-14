@@ -2,7 +2,7 @@
 
 State: not started
 Date: 2026-12-06
-Sources: `docs/WINDOWS_APP.md`, `docs/WINDOWS_APP_PLAN.md`, `reference code/keyrig-windows-app-plan.md`
+Sources: `docs/WINDOWS_APP_PLAN.md`
 Rules: KS-01, WP-01 to WP-08, WD-01 to WD-10, WF-01 to WF-16
 
 ---
@@ -39,7 +39,7 @@ The web app stays one product. The desktop app loads the same UI. The desktop ap
 | WD-01 | Use Tauri 2. | Approved | Fallback is Electron if WebView2 fails. |
 | WD-02 | All native access goes through the Platform Port. | Approved | The port has no method that returns a raw key. |
 | WD-03 | Windows sign-in is the default unlock. Hello and app lock are settings. | Pending | Confirm the default. |
-| WD-04 | Marketplace starts as a static signed index (M-A). | Conflict | The newer owner note and D-07 use a live backend (M-B). Record one answer. |
+| WD-04 | Marketplace uses the live backend (M-B). | Resolved | D-19 settles it. The older M-A choice is not used. |
 | WD-05 | Desktop v1 has local roles only. | Approved | The web app already has local RBAC. |
 | WD-06 | Start the agent sandbox with S-1: a restricted process. | Pending | Confirm S-1 first, then S-4. |
 | WD-07 | Sign every public Windows release. | Pending | Choose Azure Trusted Signing or an OV/EV certificate. |
@@ -161,7 +161,7 @@ Acceptance: a clean Windows 11 machine installs and starts the app.
 
 ## 6. Desktop features
 
-These features come from `docs/WINDOWS_APP_PLAN.md` and the reference plan. None exist now.
+These features come from `docs/WINDOWS_APP_PLAN.md`. None exist now.
 
 | ID | Feature | Phase | Note |
 |---|---|---|---|
@@ -192,7 +192,7 @@ These features come from `docs/WINDOWS_APP_PLAN.md` and the reference plan. None
 | `docs/SANDBOX.md` | S-1 rules, allow list and deny list. |
 | `docs/MARKETPLACE.md` | Package format, signature, hash and permissions. |
 | `docs/RELEASE.md` | Signing, channels, rollback and winget. |
-| `docs/DECISIONS.md` | Add D-07 for the desktop shell. Keep D-17. |
+| `docs/DECISIONS.md` | Add D-18 for the desktop shell. Keep D-17. |
 | `AGENTS.md` | Add the desktop layer rule and the native-access rule. |
 
 ## 8. Open questions

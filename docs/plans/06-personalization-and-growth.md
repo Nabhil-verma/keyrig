@@ -2,7 +2,7 @@
 
 State: partial
 Date: 2026-12-06
-Sources: `docs/WINDOWS_APP_PLAN.md` sections 8.1 and 8.5, `reference code/keyrig-windows-app-plan.md` section 8, `README.md`
+Sources: `docs/WINDOWS_APP_PLAN.md` sections 8.1 and 8.5, `README.md`
 Rules: PR-05, UX-06, BR-01 to BR-04
 
 ---

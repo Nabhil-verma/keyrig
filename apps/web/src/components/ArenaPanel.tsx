@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { formatUsd, type CatalogModel } from "@keyrig/providers";
 import { ErrorCard } from "./ErrorCard";
 import { fadeUp, stagger } from "../lib/motion";
-import type { ArenaResult, ArenaRun } from "../lib/types";
+import type { ArenaResult, ArenaRun } from "../lib/uiTypes";
 import { Icon } from "./ui/Icon";
 
 interface ArenaPanelProps {

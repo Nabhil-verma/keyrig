@@ -15,7 +15,7 @@ import {
   upsertThread,
   writeThreads,
 } from "./threads";
-import type { UIMessage } from "../lib/types";
+import type { UIMessage } from "../lib/uiTypes";
 import { retryMode } from "../lib/turnRetry";
 
 function message(id: string, role: "user" | "assistant", content: string): UIMessage {

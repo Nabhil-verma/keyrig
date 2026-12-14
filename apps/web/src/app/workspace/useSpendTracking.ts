@@ -8,6 +8,7 @@ import {
   readSpend,
   readSpendHistory,
   readSpendKnown,
+  retrySpendWrite,
   spendWriteFailed,
   utcDay,
   type SpendDay,
@@ -53,6 +54,21 @@ export function useSpendTracking(storage: StorageLike) {
     setStorageFailed(spendWriteFailed());
   }, [storage]);
 
+  /**
+   * B6: the user freed storage. Save the failed record again. True when the
+   * record is saved, so the screen can allow a paid call.
+   */
+  const retryStorage = useCallback((): boolean => {
+    const saved = retrySpendWrite(storage);
+    setStorageFailed(!saved);
+    if (saved) {
+      setSpentToday(readSpend(storage, utcDay()));
+      setTodayPricingKnown(readSpendKnown(storage));
+      setSpendDays(readSpendHistory(storage));
+    }
+    return saved;
+  }, [storage]);
+
   /** Sign-out drops the session cost and the request list. */
   const endSession = useCallback((): void => {
     setTotalCost(0);
@@ -74,5 +90,6 @@ export function useSpendTracking(storage: StorageLike) {
     usage,
     beginSession,
     endSession,
+    retryStorage,
   };
 }

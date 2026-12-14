@@ -36,7 +36,7 @@ describe("D-24 the GitHub relay", () => {
 
     const response = await worker.fetch(
       post("/api/github/device/code", { client_id: "Ov23li", scope: "repo", login: "alice" }),
-      {},
+      { GITHUB_CLIENT_ID: "Ov23li" },
     );
 
     expect(response.status).toBe(200);
@@ -62,7 +62,7 @@ describe("D-24 the GitHub relay", () => {
         device_code: "device",
         grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       }),
-      {},
+      { GITHUB_CLIENT_ID: "Ov23li" },
     );
 
     expect(response.status).toBe(200);
@@ -107,13 +107,33 @@ describe("D-24 the GitHub relay", () => {
 
   it("turns a GitHub failure and a bad answer into one JSON error", async () => {
     vi.stubGlobal("fetch", async () => json({ error: "Not Found" }, 404));
-    const refused = await worker.fetch(post("/api/github/device/code", { client_id: "bad" }), {});
+    const refused = await worker.fetch(post("/api/github/device/code", { client_id: "bad" }), {
+      GITHUB_CLIENT_ID: "bad",
+    });
     expect(refused.status).toBe(502);
     expect((await refused.json()).error.code).toBe("github_refused");
 
     vi.stubGlobal("fetch", async () => new Response("<html>no</html>", { status: 200 }));
-    const bad = await worker.fetch(post("/api/github/device/code", { client_id: "Ov23li" }), {});
+    const bad = await worker.fetch(post("/api/github/device/code", { client_id: "Ov23li" }), {
+      GITHUB_CLIENT_ID: "Ov23li",
+    });
     expect(bad.status).toBe(502);
     expect((await bad.json()).error.code).toBe("github_bad_answer");
+  });
+
+  it("refuses every call when the site has no client id, or a different one", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const unset = await worker.fetch(post("/api/github/device/code", { client_id: "Ov23li" }), {});
+    expect(unset.status).toBe(503);
+    expect((await unset.json()).error.code).toBe("relay_not_configured");
+
+    const other = await worker.fetch(post("/api/github/device/code", { client_id: "Ov23other" }), {
+      GITHUB_CLIENT_ID: "Ov23li",
+    });
+    expect(other.status).toBe(403);
+    expect((await other.json()).error.code).toBe("client_id_forbidden");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -99,12 +99,18 @@ export async function githubRelayRoute(request, env) {
   if (clientId === null || clientId.trim().length === 0) {
     return failure(400, "client_id_missing", "The GitHub client id is missing.");
   }
-  const allowedClientId = env === undefined || env === null ? undefined : env.GITHUB_CLIENT_ID;
-  if (
-    typeof allowedClientId === "string" &&
-    allowedClientId.length > 0 &&
-    clientId !== allowedClientId
-  ) {
+  // D-24: the relay serves only the keyrig GitHub app. A site with no client
+  // id is not set up, so it refuses the call. It never forwards for any id.
+  const allowedClientId =
+    typeof env?.GITHUB_CLIENT_ID === "string" ? env.GITHUB_CLIENT_ID.trim() : "";
+  if (allowedClientId.length === 0) {
+    return failure(
+      503,
+      "relay_not_configured",
+      "The GitHub relay is not set up on this site. Ask the site owner to set the client id.",
+    );
+  }
+  if (clientId !== allowedClientId) {
     return failure(403, "client_id_forbidden", "The GitHub relay accepts only the keyrig client id.");
   }
 

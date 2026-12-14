@@ -1,14 +1,12 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig, motion, useScroll, useSpring } from "framer-motion";
+import { useReducedMotionPreference } from "../stores/settings";
 import { HomePage } from "../pages/HomePage";
 import { SecurityPage } from "../pages/SecurityPage";
 
 // The two heavy pages load on the first visit. The home page keeps the first paint.
 const ProvidersPage = lazy(() =>
   import("../pages/ProvidersPage").then((module) => ({ default: module.ProvidersPage })),
-);
-const SettingsPage = lazy(() =>
-  import("../pages/SettingsPage").then((module) => ({ default: module.SettingsPage })),
 );
 const MarketplacePage = lazy(() =>
   import("../pages/MarketplacePage").then((module) => ({ default: module.MarketplacePage })),
@@ -22,7 +20,6 @@ import { Link, useRoute, type Route } from "./router";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
 import { EASE_OUT } from "../lib/motion";
 import { ScrollActions } from "../components/ScrollActions";
-import { useSettings } from "../stores/settings";
 
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
@@ -58,7 +55,7 @@ function PageFallback() {
   );
 }
 
-function renderPage(route: Exclude<Route, "/app">) {
+function renderPage(route: Route) {
   switch (route) {
     case "/":
       return <HomePage />;
@@ -66,13 +63,11 @@ function renderPage(route: Exclude<Route, "/app">) {
       return <ProvidersPage />;
     case "/security":
       return <SecurityPage />;
-    case "/settings":
-      return <SettingsPage />;
     case "/marketplace":
       return <MarketplacePage />;
     case "/requests":
       return <RequestsPage />;
-    case "not-found":
+    default:
       return <NotFoundPage />;
   }
 }
@@ -83,8 +78,8 @@ function renderPage(route: Exclude<Route, "/app">) {
  */
 export function Site() {
   const route = useRoute();
-  const onWorkspace = route === "/app";
-  const settings = useSettings();
+  const onWorkspace = route === "/app" || route.startsWith("/app/");
+  const reducedMotion = useReducedMotionPreference();
   /** Mount the workspace on the first /app visit, then keep its state. */
   const [workspaceReady, setWorkspaceReady] = useState(onWorkspace);
 
@@ -95,7 +90,7 @@ export function Site() {
   }, [onWorkspace]);
 
   return (
-    <MotionConfig reducedMotion={settings.motion === "reduced" ? "always" : "user"}>
+    <MotionConfig reducedMotion={reducedMotion ? "always" : "never"}>
       <ScrollProgress />
       {route === "/" ? <ScrollActions /> : null}
       {workspaceReady ? (

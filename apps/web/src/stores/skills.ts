@@ -1,5 +1,5 @@
 import { readStoredDocument, writeStoredDocument, type StorageLike } from "@keyrig/shared";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 
 /**
  * A skill is a saved prompt. The person adds it once and uses it in any chat.

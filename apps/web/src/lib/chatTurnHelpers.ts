@@ -1,7 +1,7 @@
 import type { KeyView } from "@keyrig/core";
 import { isKeyrigError, toKeyrigError, type KeyrigErrorJSON } from "@keyrig/shared";
 import type { ChatMessage } from "@keyrig/providers";
-import type { UIMessage } from "./types";
+import type { UIMessage } from "./uiTypes";
 
 /** A caught value as the error shape of ER-02. It never holds a key. */
 export function safeError(caught: unknown): KeyrigErrorJSON {

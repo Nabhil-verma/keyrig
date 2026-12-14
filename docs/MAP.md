@@ -18,6 +18,7 @@ add a new file to the top of a `src` folder.
 | The key vault | `packages/core/src/keys/vault.ts` |
 | The super key record and router helpers | `packages/core/src/keys/superKey.ts` |
 | The agent loop | `packages/core/src/agent/agent.ts` |
+| The known bugs | `BUGS.md` |
 
 ## The repository
 
@@ -32,6 +33,7 @@ keyrig code/
 │   ├── shared/                 Error contract, redaction and schema versions
 │   ├── providers/              Manifests, catalog, cost, errors and wire formats
 │   └── core/                   Key vault, accounts, roles, tools and chat
+├── BUGS.md                     The Phase 5 bug report
 ├── docs/                       Architecture, this map, the audit, the plans and the tests
 ├── e2e/                        The Playwright browser tests
 └── tools/                      The layer check and the two local test servers
@@ -45,6 +47,55 @@ apps/web  ->  core  ->  providers  ->  shared
 
 `node tools/check-layers.mjs` reads each import. It fails on an import that goes
 up a layer. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Folder purpose
+
+This is the short list. A new person can find a folder here in one step. Generated folders such as
+`dist/` and `node_modules/` are not listed.
+
+| Folder | Purpose |
+|---|---|
+| `apps/` | The app packages. |
+| `apps/web/` | The browser app package: the Vite config, the HTML shell and the public files. |
+| `apps/web/public/` | Static files that ship as they are: brand marks, fonts and the manifest. |
+| `apps/web/public/brand/` | The keyrig brand SVGs and the social card. |
+| `apps/web/public/fonts/` | The bundled Inter and JetBrains Mono files. |
+| `apps/web/src/` | The app source root and the Vite type declarations. |
+| `apps/web/src/app/` | The shell: the entry, the routes, the page host and the workspace screen. |
+| `apps/web/src/app/workspace/` | One large part of the workspace screen in each file. |
+| `apps/web/src/pages/` | The six public pages. |
+| `apps/web/src/pages/settings/` | One settings section in each file. |
+| `apps/web/src/components/` | Workspace panels, cards and drawers. |
+| `apps/web/src/components/scene/` | The three.js renderers that load on demand. |
+| `apps/web/src/components/ui/` | Brand marks, the lockup and the icon set. |
+| `apps/web/src/stores/` | Records that this browser saves. |
+| `apps/web/src/services/` | Calls that leave the app: agent, MCP, OAuth, backend and worker. |
+| `apps/web/src/lib/` | Pure helpers with no saved state. |
+| `apps/web/src/styles/` | The design tokens, the public page styles and the workspace styles. |
+| `packages/` | The workspace packages. |
+| `packages/shared/src/` | Errors, redaction, schema, storage, the publish scan and the backend allowlist. |
+| `packages/shared/src/tests/` | Tests for the shared layer. |
+| `packages/providers/src/` | The provider layer root. |
+| `packages/providers/src/adapters/` | One wire format for each provider. |
+| `packages/providers/src/catalog/` | The model catalog, the prices, the model list and the bundled copy. |
+| `packages/providers/src/manifests/` | The provider manifests and the named rules. |
+| `packages/providers/src/wire/` | The request, the stream, the SSE reader, the types and the error classification. |
+| `packages/providers/src/tests/` | Tests for the provider layer. |
+| `packages/providers/src/tests/fixtures/` | Recorded provider traffic for tests with no network. |
+| `packages/core/src/` | The core layer root. |
+| `packages/core/src/agent/` | The agent loop, the tools, the prompt, the sandbox and the GitHub commit. |
+| `packages/core/src/chat/` | The chat turn, the model list, the usage, the budget and the scene schema. |
+| `packages/core/src/identity/` | The accounts, the identity and the roles. |
+| `packages/core/src/keys/` | The encrypted key vault and the super key. |
+| `packages/core/src/tests/` | Tests for the core layer. |
+| `e2e/` | The Playwright browser tests. |
+| `sites-preview/` | The optional Worker: the static host, the hosted model, the backend and the GitHub relay. |
+| `tools/` | The layer check and the two local test servers. |
+| `docs/` | The current product documents. |
+| `docs/archive/` | Dated records that are no longer current. |
+| `docs/design/` | Design records. |
+| `docs/plans/` | One plan for each item that is not executed. |
+| `docs/assets-large/` | Two large design images. No page loads them. |
 
 ## The web app (apps/web/src)
 
@@ -158,7 +209,7 @@ Each store saves one record in this browser. Each record has a schema version
 |---|---|
 | `settings.ts` | The theme, motion, density, budget, auto-lock and guard-prompt settings. It is also the `useSettings` hook. |
 | `toolSettings.ts` | The agent tool switches and the risk acknowledgement. |
-| `toolRegistry.ts` | The tool records of this device: the user tools and the copies of the built-in tools. |
+| `toolStore.ts` | The tool records of this device: the user tools and the copies of the built-in tools. |
 | `routeStore.ts` | The route: the provider, the model and the key for each mode. |
 | `connections.ts` | The account links: the recovery address, the GitHub repository and the commit rule. |
 | `connectors.ts` | The MCP servers that the user added. |
@@ -202,10 +253,10 @@ These files are pure helpers. They save nothing and they render nothing.
 | `pendingPrompt.ts` | Hand one prompt from the settings page to the composer. |
 | `threadExport.ts` | One thread as Markdown, and the download helper. |
 | `receipt.ts` | The totals of a thread and its SVG receipt card. |
-| `storage.ts` | Check `localStorage` and fall back to memory storage. |
+| `browserStorage.ts` | Check `localStorage` and fall back to memory storage. |
 | `trimMessages.ts` | Drop the oldest exchanges of a long chat and keep the failed turn (ER-04). |
 | `turnRetry.ts` | The retry mode and the tool-run record of one turn (PV-08, PV-09). |
-| `types.ts` | The `UIMessage` and `ArenaResult` types and `newId`. |
+| `uiTypes.ts` | The `UIMessage` and `ArenaResult` types and `newId`. |
 | `vaultScene.ts` | The pure layout and animation values for the vault scene. |
 
 `csp.test.ts` and `offline.test.ts` are checks of the build files. They have no
@@ -299,17 +350,21 @@ package.
 | A provider | `packages/providers/src/manifests/builtins.ts` | Add one adapter if the wire format is new |
 | A tool | `packages/core/src/agent/toolDefinition.ts` | `toolCatalog.ts` and the test |
 | A rule for every layer | `packages/shared/src/` | Nothing |
+| A dated record | `docs/archive/` | This file |
+| A design record | `docs/design/` | This file |
 | A check of the repository | `tools/` | `package.json` |
 
 ## The other folders
 
 | Path | What it holds |
 |---|---|
-| `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab and worker-network. |
+| `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab, worker-network and probe. |
 | `sites-preview/` | The Worker for the Freebuff Sites preview: the static host, the hosted model, the optional backend (`backend.mjs`) and the GitHub relay (`githubRelay.mjs`). |
 | `tools/check-layers.mjs` | The layer check (AR-01). |
 | `tools/fake-provider.mjs` | The local provider for a test with no key. Port 8788. |
 | `tools/fake-mcp.mjs` | The local MCP server for a test. Port 8789. |
 | `tools/make-og-card.mjs` | Draw `public/brand/og-card.png` with no dependency. |
-| `docs/` | The architecture, this map, the product rules, the security and data table, the style, the glossary, the test plan and the audit. |
+| `docs/` | Current documents: architecture, map, product rules, security, style, glossary, test plan, brand, connections, decisions, roles, agent tools and the Windows plans. |
+| `docs/archive/` | Dated records: the audit from 2026-12-06 and the old desktop note. |
+| `docs/design/` | Design records: the hosted model design. |
 | `docs/plans/` | One plan for each item that is not executed. Start at `docs/plans/README.md`. |

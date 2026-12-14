@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { normalizeBudgetLimit } from "@keyrig/core";
 import { readStoredDocument, writeStoredDocument } from "@keyrig/shared";
 import { THEME_KEY, type Theme } from "../lib/theme";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 import { normalizeAutoLockMinutes } from "../lib/autoLock";
 
 /**
@@ -247,4 +247,33 @@ export function applySettings(settings: AppSettings): void {
 
 export function useSettings(): AppSettings {
   return useSyncExternalStore(subscribe, getSettings, getSettings);
+}
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function systemReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(REDUCED_MOTION_QUERY).matches
+  );
+}
+
+/** Return true when the device or app prefers reduced motion. */
+export function useReducedMotionPreference(): boolean {
+  const settings = useSettings();
+  const [system, setSystem] = useState(systemReducedMotion);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") {
+      return;
+    }
+    const query = window.matchMedia(REDUCED_MOTION_QUERY);
+    const update = (): void => setSystem(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  return system || settings.motion === "reduced";
 }

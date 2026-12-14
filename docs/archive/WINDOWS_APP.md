@@ -1,5 +1,8 @@
 # The Windows app
 
+> Archived on 2026-12-13. The live plan is `docs/plans/01-windows-desktop.md`.
+> The detailed plan is `docs/WINDOWS_APP_PLAN.md`.
+
 This document is the plan for the desktop app on Windows. It does no work on its own.
 Read it, change it, then build it.
 

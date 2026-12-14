@@ -15,7 +15,7 @@ import {
   type ToolEntry,
   type ToolPermission,
 } from "@keyrig/core";
-import { getToolRegistry } from "../stores/toolRegistry";
+import { getToolRegistry } from "../stores/toolStore";
 import { browserToolWorker } from "../services/toolSandbox";
 import { ToolWarningDialog, type ToolWarningRequest } from "./ToolWarningDialog";
 import { Icon } from "./ui/Icon";

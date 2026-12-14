@@ -21,6 +21,57 @@ apps/web  ->  core  ->  providers  ->  shared
 [MAP.md](MAP.md) names each folder, each file and its job. Read it first when
 you look for a file.
 
+## Layers and data flow
+
+The diagram shows the layers and the optional Worker. The Worker is outside the four layers. It never
+receives a provider key.
+
+```mermaid
+flowchart TB
+  subgraph APPS["Apps"]
+    WEB["apps/web<br/>React, Vite, Framer Motion"]
+  end
+  subgraph PKGS["Packages"]
+    CORE["packages/core<br/>vault, identity, chat, agent"]
+    PROV["packages/providers<br/>manifests, catalog, adapters, stream"]
+    SHARED["packages/shared<br/>errors, redaction, schema, storage"]
+  end
+  WORKER["sites-preview Worker<br/>static host, hosted model, backend, GitHub relay"]
+
+  WEB --> CORE
+  CORE --> PROV
+  PROV --> SHARED
+  WEB -. "optional same-origin calls" .-> WORKER
+```
+
+One chat turn:
+
+```mermaid
+flowchart LR
+  C["Composer"] --> U["useChatTurns"]
+  U --> S["core sendChat"]
+  S --> R["named rule<br/>provider manifest"]
+  R --> A["adapter<br/>OpenAI / Anthropic / Ollama"]
+  A --> F["fetch or hosted Worker"]
+  F --> D["stream deltas"]
+  D --> M["UI message"]
+  S --> E["usage event and cost estimate"]
+  E --> B["budget and spend store"]
+  E --> M
+  M --> P["provenance chips<br/>model, key label, tokens, cost"]
+```
+
+One key path:
+
+```mermaid
+flowchart LR
+  PASS["passphrase"] --> KDF["PBKDF2-SHA256<br/>600,000 iterations"]
+  KDF --> KEY["AES-GCM key in memory"]
+  KEY --> ENC["encrypted vault blob"]
+  ENC --> STORE["browser storage"]
+  KEY --> CALL["one provider call"]
+```
+
 ## Data path (PV-03)
 
 Each request goes through three steps. Do not merge the steps.

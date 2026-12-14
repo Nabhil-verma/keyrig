@@ -4,9 +4,9 @@ This package owns the provider layer (PV-01 to PV-10).
 
 ## Add a provider
 
-1. Add one manifest to `src/builtins.ts`. Fill every field: id, display name, auth type, base URL,
+1. Add one manifest to `src/manifests/builtins.ts`. Fill every field: id, display name, auth type, base URL,
    default model, abilities, wire format and reasoning format (PV-02).
-2. Add one request rule to `src/rules.ts` when the wire format is new. Name the rule.
+2. Add one request rule to `src/manifests/rules.ts` when the wire format is new. Name the rule.
 3. Do not change `core` and do not change the UI.
 
 The data path has three steps (PV-03):

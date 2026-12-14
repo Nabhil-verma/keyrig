@@ -6,7 +6,7 @@ owner role holds every key.
 In local mode, the role records stay on this device. keyrig has no server in local mode, so the records
 live in browser storage with the accounts. The optional backend on freebuff can also store an account and
 its role (D-07). This file describes the keys, the roles and the rules. The code is in
-[packages/core/src/rbac.ts](../packages/core/src/rbac.ts).
+[packages/core/src/identity/rbac.ts](../packages/core/src/identity/rbac.ts).
 
 Phase 3 adds the shared account. The same four role names apply on the backend, and the owner or an
 admin reads the list at `GET /api/backend/roles` and changes a role at `POST /api/backend/roles`. The
@@ -20,10 +20,10 @@ feature.
 
 | Key | The feature it controls | Owner | Admin | Member | Viewer |
 |---|---|---|---|---|---|
-| `chat.send` | Send a prompt and stop a stream. | Yes | Yes | Yes | Yes |
-| `keys.manage` | Add, replace and delete a key. | Yes | Yes | Yes | Yes |
-| `route.manage` | Choose the provider, the model, the key and the base URL. | Yes | Yes | Yes | Yes |
-| `arena.run` | Run one prompt on several models. | Yes | Yes | Yes | Yes |
+| `chat.send` | Send a prompt and stop a stream. | Yes | Yes | Yes | No |
+| `keys.manage` | Add, replace and delete a key. | Yes | Yes | Yes | No |
+| `route.manage` | Choose the provider, the model, the key and the base URL. | Yes | Yes | Yes | No |
+| `arena.run` | Run one prompt on several models. | Yes | Yes | Yes | No |
 | `roles.assign` | Grant and revoke a role. | Yes | Yes | No | No |
 
 ## Roles
@@ -33,19 +33,17 @@ feature.
 | Owner | 3 | Every permission key. Grants every role. Bypasses the rank rule. |
 | Admin | 2 | Every key except the owner grant. Grants the member and viewer roles. |
 | Member | 1 | Uses the product: chat, keys, route and arena. Cannot change a role. |
-| Viewer | 0 | Uses the product: chat, keys, route and arena. Cannot change a role. A later account starts here. |
+| Viewer | 0 | Read only. Cannot send, add a key or change the route. |
 
-Member and viewer have the same product access. The viewer role is the default for a later account.
-
-The first account on the device becomes the owner. A later account starts as a viewer. A viewer can use
-the product. An owner or an admin can give the account another role.
+The first account on the device becomes the owner. A later account starts as a viewer. An owner or an
+admin gives the later account a role.
 
 ## Rules
 
 | Rule | Meaning |
 |---|---|
 | AC-01 | The owner holds every permission key. A feature checks a key, not a role. |
-| AC-02 | An account without a role record has the viewer role. It can use the product and cannot change roles. |
+| AC-02 | An account without a role record has the viewer role. Least access is the default. |
 | AC-03 | The first account on the device becomes the owner. A later account starts as a viewer. |
 | AC-04 | A role change needs `roles.assign`. Nobody changes their own role. Only an owner grants the owner role. A grant stays below the rank of the person who grants it. |
 | AC-05 | The last owner keeps the owner role. |
@@ -85,7 +83,7 @@ when the actor has no `roles.assign` key or breaks a rule.
 ## Add or rename a key
 
 1. Change `PERMISSION_KEYS`, `PERMISSION_FEATURES` and `ROLE_PERMISSIONS` in
-   [packages/core/src/rbac.ts](../packages/core/src/rbac.ts).
+   [packages/core/src/identity/rbac.ts](../packages/core/src/identity/rbac.ts).
 2. Change the gate that uses the key.
 3. Add or update the test in `packages/core/src/tests/rbac.test.ts`.
 4. Update this file.

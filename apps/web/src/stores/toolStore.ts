@@ -1,5 +1,5 @@
 import { ToolRegistry } from "@keyrig/core";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 
 /**
  * Phase 2: the tool records of this device.

@@ -2,18 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PASSWORD = "keyrig-duplicate-password";
 
-/** The key vault lives in the setup drawer. Opening it proves the session is live. */
+/** The key vault lives on the Settings page. Opening it proves the session is live. */
 async function openKeys(page: Page): Promise<void> {
-  if ((await page.locator(".ws-shelf").count()) === 0) {
-    await page.getByRole("button", { name: "Keys", exact: true }).click();
-  }
+  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Keys", exact: true }).click();
   await expect(page.locator("#key-provider")).toBeVisible();
 }
 
-/** The drawer dims the page, so the top bar is reachable once it closes. */
 async function closeDrawer(page: Page): Promise<void> {
-  await page.locator(".ws-shelf-head").getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.locator(".ws-shelf")).toHaveCount(0);
+  await page.getByRole("complementary").getByRole("link", { name: "Dashboard", exact: true }).click();
 }
 
 test("a second account with the same username is refused on this origin", async ({ page }) => {

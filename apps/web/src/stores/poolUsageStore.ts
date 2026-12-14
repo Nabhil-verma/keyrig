@@ -82,15 +82,19 @@ function readRecord(storage: StorageLike): PoolUsageRecord {
 }
 
 let writeFailed = false;
+/** The record of a write that failed. A later read or write must keep it. */
+let pendingRecord: PoolUsageRecord | null = null;
 
 function writeRecord(storage: StorageLike, record: PoolUsageRecord): boolean {
   try {
     writeStoredDocument(storage, POOL_USAGE_STORAGE_KEY, POOL_USAGE_SCHEMA_VERSION, record);
     writeFailed = false;
+    pendingRecord = null;
     return true;
   } catch {
     // A full storage must not stop a chat. The core must fail closed instead.
     writeFailed = true;
+    pendingRecord = record;
     return false;
   }
 }
@@ -101,7 +105,12 @@ export function readPoolUsage(
   poolId: string,
   day: string = utcDay(),
 ): PoolUsageDay {
-  const record = readRecord(storage);
+  // A failed write left a count in memory. Try to save it again, so the block
+  // can end when the user frees storage.
+  if (writeFailed && pendingRecord !== null) {
+    writeRecord(storage, pendingRecord);
+  }
+  const record = pendingRecord ?? readRecord(storage);
   const found = record.pools[poolId]?.find((entry) => entry.day === day) ?? null;
   if (writeFailed) {
     return {
@@ -121,7 +130,8 @@ export function addPoolUsage(
   pricingKnown: boolean,
   day: string = utcDay(),
 ): PoolUsageDay {
-  const record = readRecord(storage);
+  // A failed write stays in memory. The next count must not lose its call.
+  const record = pendingRecord ?? readRecord(storage);
   const days = record.pools[poolId] ?? [];
   const current = days.find((entry) => entry.day === day);
   const next: PoolUsageDay = {
