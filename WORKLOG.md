@@ -481,3 +481,50 @@ the test count, the old `/settings` behavior and the dashboard panel list.
 **Check.** `check:layers` 199, typecheck pass, lint 0/0, 631 tests in 65 files, build 5.40 s. The 180 s shell limit cut the first build short; the separate build passed.
 
 **Result.** The system is documented. The tokens exist. Page work starts next.
+
+## UI-5 — Routes, shell, settings, chat and dashboard (Phase 3, steps 1–4)
+
+**Goal.** One navigation and four clear app pages. Keys live only on Settings. Chat shows the source line. The dashboard shows eight live panels.
+
+**Method.**
+- Add `/app`, `/app/chat`, `/app/arena`, `/app/settings` and six settings sections. Redirect `/settings` and `/app?view=...` to the new paths.
+- Replace the top tabs and the setup shelf with one sidebar: brand, vault state, four links, recent chats, budget and sign out.
+- Add `SettingsScreen`. It reuses the key vault, super keys, roles, profile, appearance, tools, guardrails, skills, connectors, plugins and backend.
+- Move the inspector into a closed-by-default details drawer.
+- Rename the chat message body class so it cannot collide with the shell grid.
+- Rebuild the dashboard on eight equal panels from live `threads`, `spendDays`, `keys` and the streak store.
+- Keep amber for keys, cyan for the AI link, red for errors. Send and New chat use cyan. Delete uses red.
+
+**Check.**
+- `check:layers`: 200 files pass.
+- Typecheck: pass.
+- Lint: 0 warnings, 0 errors.
+- Build: pass each time.
+- `e2e/smoke.spec.ts`: pass. It adds a key on Settings, sends a chat, runs two arena models and reads the live dashboard.
+- `e2e/pages.spec.ts` and `e2e/connectors.spec.ts`: 5 passed after the route change.
+- Screenshots: `docs/assets-ui/after/` shows wide, light, narrow, chat, details and settings.
+
+**Result.** The app has one shell and four pages. The dashboard updates without a reload. The chat answer is visible and keeps model, key label, tokens and price state. The separate key form works. The full e2e suite is still running; its result goes in `REPORT.md`.
+
+## UI-6 — Verify and report (Phase 4 and 5)
+
+**Goal.** Prove that every current feature still works and record the result.
+
+**Method.**
+- Run the full unit suite and the full Playwright suite.
+- Check the app at 1440 px and 390 px in dark and light themes.
+- Archive the replaced files. Run the layer check again.
+- Capture the after screenshots and write `REPORT.md`.
+
+**Check.**
+- Layers: 196 files pass after four files move to `_archive`.
+- Typecheck: pass.
+- Lint: 0 warnings, 0 errors.
+- Unit tests: 631 in 65 files pass.
+- Build: pass, 7.20 s.
+- Full e2e: 24 passed in 7.5 m. One test was the temporary screenshot spec. The 23 product tests all passed.
+- The new `/settings` redirect test passes.
+- The smoke test now checks the live dashboard after a chat and an arena run.
+- Light and narrow screenshots are in `docs/assets-ui/after/`.
+
+**Result.** The UI rebuild is complete within the approved scope. `REPORT.md` lists the known gaps: no full public page polish, the chat route stays the place to set the base URL, and no manual keyboard pass. No core, provider or shared file changed.
