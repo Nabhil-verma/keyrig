@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyrigScene } from "@keyrig/core";
 import { Icon } from "../ui/Icon";
+import { observeSceneTheme, readSceneColours, type SceneColours } from "../../lib/sceneTheme";
+
+const GRID_DIVISIONS = 24;
+const GRID_CENTRE = GRID_DIVISIONS / 2;
+const GRID_VERTICES_PER_LINE = 4;
 
 /**
  * keyrig renders the scene. The model sends data only, so a scene cannot run
@@ -109,11 +114,32 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           }
         }
 
-        const grid = new THREE.GridHelper(24, 24, 0x272e3b, 0x1d2430);
+        const colours = readSceneColours();
+        const grid = new THREE.GridHelper(GRID_DIVISIONS, GRID_DIVISIONS, colours.grid, colours.gridSoft);
         world.add(grid);
+
+        const paintGrid = (next: SceneColours): void => {
+          const attribute = grid.geometry.getAttribute("color") as import("three").BufferAttribute | undefined;
+          if (attribute === undefined) {
+            return;
+          }
+          const lineColour = new THREE.Color(next.grid);
+          const softColour = new THREE.Color(next.gridSoft);
+          for (let index = 0; index <= GRID_DIVISIONS; index += 1) {
+            const colour = index === GRID_CENTRE ? lineColour : softColour;
+            for (let vertex = 0; vertex < GRID_VERTICES_PER_LINE; vertex += 1) {
+              attribute.setXYZ(index * GRID_VERTICES_PER_LINE + vertex, colour.r, colour.g, colour.b);
+            }
+          }
+          attribute.needsUpdate = true;
+        };
 
         const draw = (): void => renderer.render(world, camera);
         draw();
+        const stopTheme = observeSceneTheme(() => {
+          paintGrid(readSceneColours());
+          draw();
+        });
 
         let dragging = false;
         let lastX = 0;
@@ -169,6 +195,7 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
         observer.observe(mount);
 
         cleanup = () => {
+          stopTheme();
           observer.disconnect();
           canvas.removeEventListener("pointerdown", onDown);
           canvas.removeEventListener("pointermove", onMove);
@@ -235,7 +262,7 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           Save image
         </button>
       </figcaption>
-      <div className="scene-canvas" ref={host} />
+      <div className="scene-canvas" ref={host} data-fx="off" />
       {error !== null ? <p className="hint">{error}</p> : <p className="hint">Drag to turn the scene. Use the wheel to zoom.</p>}
     </figure>
   );

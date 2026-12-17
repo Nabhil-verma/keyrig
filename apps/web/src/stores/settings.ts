@@ -1,9 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { normalizeBudgetLimit } from "@keyrig/core";
 import { readStoredDocument, writeStoredDocument } from "@keyrig/shared";
-import { THEME_KEY, type Theme } from "../lib/theme";
+import { PALETTE_KEY, THEME_KEY, type Theme } from "../lib/theme";
+import {
+  DEFAULT_PALETTE,
+  isDarkOnlyPalette,
+  isPaletteId,
+  normalizeToggle,
+  type PaletteId,
+  type Toggle,
+} from "../lib/palettes";
 import { browserStorage } from "../lib/browserStorage";
 import { normalizeAutoLockMinutes } from "../lib/autoLock";
+import { hasAccentContrast } from "../lib/contrast";
 
 /**
  * The settings of this device. They are not per account: the theme, the
@@ -21,6 +30,9 @@ type LayoutChoice = "cozy" | "wide";
 
 interface AppSettings {
   theme: ThemeChoice;
+  palette: PaletteId;
+  cursorFx: Toggle;
+  clickFx: Toggle;
   motion: MotionChoice;
   density: DensityChoice;
   accent: string | null;
@@ -47,6 +59,9 @@ const SETTINGS_SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "dark",
+  palette: DEFAULT_PALETTE,
+  cursorFx: "on",
+  clickFx: "on",
   motion: "full",
   density: "comfortable",
   accent: null,
@@ -112,6 +127,9 @@ export function normalizeSettings(input: Partial<AppSettings> | null, fallbackTh
     : [];
   return {
     theme: isTheme(source.theme) ? source.theme : fallbackTheme,
+    palette: isPaletteId(source.palette) ? source.palette : DEFAULT_SETTINGS.palette,
+    cursorFx: normalizeToggle(source.cursorFx),
+    clickFx: normalizeToggle(source.clickFx),
     motion: isMotion(source.motion) ? source.motion : DEFAULT_SETTINGS.motion,
     density: isDensity(source.density) ? source.density : DEFAULT_SETTINGS.density,
     accent,
@@ -176,9 +194,19 @@ export function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Merge a change. Selecting Legacy sets both effects to off in the same write. */
+export function mergeSettings(current: AppSettings, patch: Partial<AppSettings>): AppSettings {
+  const next = { ...current, ...patch };
+  if (patch.palette === "legacy") {
+    next.cursorFx = "off";
+    next.clickFx = "off";
+  }
+  return normalizeSettings(next, current.theme === "light" ? "light" : "dark");
+}
+
 /** Merge a change, keep it, apply it and tell every listener. */
 export function writeSettings(patch: Partial<AppSettings>): AppSettings {
-  snapshot = normalizeSettings({ ...getSettings(), ...patch }, getSettings().theme === "light" ? "light" : "dark");
+  snapshot = mergeSettings(getSettings(), patch);
   persist(snapshot);
   applySettings(snapshot);
   for (const listener of listeners) {
@@ -191,13 +219,18 @@ export function resetSettings(): AppSettings {
   return writeSettings(DEFAULT_SETTINGS);
 }
 
-function resolvedTheme(choice: ThemeChoice): Theme {
-  if (choice !== "system") {
-    return choice;
-  }
+function preferredTheme(): Theme {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches
     ? "light"
     : "dark";
+}
+
+/** A dark-only palette always shows dark. The saved Mode stays as it is. */
+export function resolveTheme(palette: PaletteId, choice: ThemeChoice, system: Theme = preferredTheme()): Theme {
+  if (isDarkOnlyPalette(palette)) {
+    return "dark";
+  }
+  return choice === "system" ? system : choice;
 }
 
 function applyAccent(accent: string | null, contrast: ContrastChoice): void {
@@ -218,31 +251,88 @@ function applyAccent(accent: string | null, contrast: ContrastChoice): void {
   root.style.setProperty("--amber-text", accent);
 }
 
-/** Write the theme, the motion, the density and the accent to the document. */
+/** Mark a custom accent that cannot reach 3:1 on the current surface (UX-06). */
+function applyAccentWeak(accent: string | null): void {
+  const root = document.documentElement;
+  if (accent === null || typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
+    delete root.dataset.accentWeak;
+    return;
+  }
+  const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
+  if (surface.length > 0 && !hasAccentContrast(accent, surface)) {
+    root.dataset.accentWeak = "true";
+  } else {
+    delete root.dataset.accentWeak;
+  }
+}
+
+/** Keep the browser bar in step with the page background. */
+function applyThemeColor(): void {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (bg.length > 0 && meta !== null) {
+    meta.setAttribute("content", bg);
+  }
+}
+
+let storageBound = false;
+
+/** Another tab wrote the settings, so this tab reads them again. */
+function bindStorage(): void {
+  if (storageBound || typeof window === "undefined") {
+    return;
+  }
+  storageBound = true;
+  window.addEventListener("storage", (event: StorageEvent) => {
+    if (
+      event.key !== null &&
+      event.key !== SETTINGS_STORAGE_KEY &&
+      event.key !== THEME_KEY &&
+      event.key !== PALETTE_KEY
+    ) {
+      return;
+    }
+    snapshot = null;
+    applySettings(getSettings());
+    for (const listener of listeners) {
+      listener();
+    }
+  });
+}
+
+/** Write the theme, the mode, the palette, the motion, the density and the accent to the document. */
 export function applySettings(settings: AppSettings): void {
-  const theme = resolvedTheme(settings.theme);
+  const theme = resolveTheme(settings.palette, settings.theme);
   const root = document.documentElement;
   root.dataset.theme = theme;
+  root.dataset.palette = settings.palette;
   root.dataset.motion = settings.motion;
   root.dataset.density = settings.density;
   root.dataset.accentContrast = settings.accentContrast;
   root.dataset.fontSize = settings.fontSize;
   root.dataset.layoutWidth = settings.layoutWidth;
   applyAccent(settings.accent, settings.accentContrast);
+  applyAccentWeak(settings.accent);
   try {
     storage.setItem(THEME_KEY, theme);
+    storage.setItem(PALETTE_KEY, settings.palette);
   } catch {
     // The theme still applies to this page.
   }
+  applyThemeColor();
 
   if (!mediaBound && typeof window.matchMedia === "function") {
     mediaBound = true;
     window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
       if (getSettings().theme === "system") {
         applySettings(getSettings());
+        for (const listener of listeners) {
+          listener();
+        }
       }
     });
   }
+  bindStorage();
 }
 
 export function useSettings(): AppSettings {

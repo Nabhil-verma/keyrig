@@ -142,6 +142,7 @@ export function ThreadRail({
                 <button
                   type="button"
                   className="ws-thread-del"
+                  data-fx="off"
                   aria-label={`Delete ${thread.title}`}
                   onClick={() => onDeleteThread(thread.id)}
                 >

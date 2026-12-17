@@ -16,7 +16,13 @@ The header lockup is in `apps/web/src/components/ui/BrandLockup.tsx`.
 | High-contrast Cyan | `#0A9396` | The same link parts on a light background |
 | Slate | `#8B93A1` | Tagline text |
 
-Amber is always the key. Cyan is always the AI link.
+The table shows Legacy, the baseline theme. keyrig has nine themes. Obsidian is the default. A theme
+changes hue only and never swaps the key and link roles. Components use tokens. Theme token values
+live in `apps/web/src/styles/themes.css`. Brand marks use `--mark-amber` and `--mark-cyan`, which
+follow the theme. Scene colours read tokens: key `--amber` and `--amber-strong`, link `--cyan`, grid
+`--line` and `--line-soft`, dust `--text-soft`. The key outline stays a neutral dark.
+
+Amber is always the key. Cyan is always the AI link in every theme.
 
 ## BR-02. State colors
 

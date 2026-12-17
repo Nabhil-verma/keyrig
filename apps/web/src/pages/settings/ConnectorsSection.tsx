@@ -111,6 +111,7 @@ function ConnectorRow({ connector, onChanged }: { connector: Connector; onChange
           <button
             type="button"
             className="btn btn--quiet btn--sm"
+            data-fx="off"
             onClick={() => {
               removeConnector(connector.id);
               onChanged();

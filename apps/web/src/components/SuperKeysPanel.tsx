@@ -349,6 +349,7 @@ export function SuperKeysPanel({
                   <button
                     type="button"
                     className="btn btn--quiet btn--sm"
+                    data-fx="off"
                     disabled={!canManage || busy}
                     onClick={() => {
                       if (!canManage) {

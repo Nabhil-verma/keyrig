@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { buildKeyModel, KEY_CYAN, KEY_DEEP } from "../../lib/keyModel";
+import { buildKeyModel } from "../../lib/keyModel";
+import { observeSceneTheme, readSceneColours } from "../../lib/sceneTheme";
 
 /** The camera sits here, and the key is scaled to a share of the frame. */
 const CAMERA_Z = 6;
@@ -83,15 +84,21 @@ export function KeyRigObject() {
         const rig = new THREE.Group();
         world.add(rig);
 
+        let colours = readSceneColours();
+
         // One model for every scene. The vault scene builds the same key.
-        const built = buildKeyModel(THREE, {
-          geometry: geo,
-          material: mat,
-          texture: (texture) => {
-            textures.push(texture);
-            return texture;
+        const built = buildKeyModel(
+          THREE,
+          {
+            geometry: geo,
+            material: mat,
+            texture: (texture) => {
+              textures.push(texture);
+              return texture;
+            },
           },
-        });
+          colours,
+        );
         const key = built.group;
         const { span, centre } = built;
         rig.add(key);
@@ -108,18 +115,16 @@ export function KeyRigObject() {
         }
         const orbitGeometry = geo(new THREE.BufferGeometry());
         orbitGeometry.setAttribute("position", new THREE.BufferAttribute(orbitPositions, 3));
-        const orbit = new THREE.Points(
-          orbitGeometry,
-          mat(
-            new THREE.PointsMaterial({
-              color: KEY_CYAN,
-              size: 0.045,
-              transparent: true,
-              opacity: 0.55,
-              sizeAttenuation: true,
-            }),
-          ),
-        );
+        const orbitMaterial = mat(
+          new THREE.PointsMaterial({
+            color: colours.link,
+            size: 0.045,
+            transparent: true,
+            opacity: 0.55,
+            sizeAttenuation: true,
+          }),
+        ) as import("three").PointsMaterial;
+        const orbit = new THREE.Points(orbitGeometry, orbitMaterial);
         orbit.rotation.set(0.98, 0.1, 0.26);
         world.add(orbit);
 
@@ -131,10 +136,16 @@ export function KeyRigObject() {
           [1.42, -0.82, -0.9],
           [1.1, 0.95, -1.3],
         ] as const;
+        const charmDeepMaterial = mat(
+          new THREE.MeshBasicMaterial({ color: colours.keyDeep }),
+        ) as import("three").MeshBasicMaterial;
+        const charmLinkMaterial = mat(
+          new THREE.MeshBasicMaterial({ color: colours.link }),
+        ) as import("three").MeshBasicMaterial;
         charmSpots.forEach((spot, index) => {
           const charm = new THREE.Mesh(
             geo(new THREE.OctahedronGeometry(0.06, 0)),
-            mat(new THREE.MeshBasicMaterial({ color: index === 0 ? KEY_DEEP : KEY_CYAN })),
+            index === 0 ? charmDeepMaterial : charmLinkMaterial,
           );
           charm.position.set(spot[0], spot[1], spot[2]);
           charm.rotation.set(0.4, 0.6, 0.2);
@@ -155,18 +166,16 @@ export function KeyRigObject() {
         }
         const dustGeometry = geo(new THREE.BufferGeometry());
         dustGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-        const dust = new THREE.Points(
-          dustGeometry,
-          mat(
-            new THREE.PointsMaterial({
-              color: 0xc6ced9,
-              size: 0.02,
-              transparent: true,
-              opacity: 0.26,
-              sizeAttenuation: true,
-            }),
-          ),
-        );
+        const dustMaterial = mat(
+          new THREE.PointsMaterial({
+            color: colours.dust,
+            size: 0.02,
+            transparent: true,
+            opacity: 0.26,
+            sizeAttenuation: true,
+          }),
+        ) as import("three").PointsMaterial;
+        const dust = new THREE.Points(dustGeometry, dustMaterial);
         world.add(dust);
 
         // Flat light keeps the key graphic. Bright, glossy light makes it real.
@@ -216,6 +225,15 @@ export function KeyRigObject() {
         fitPlate(size);
 
         const render = (): void => renderer.render(world, camera);
+        const stopTheme = observeSceneTheme(() => {
+          colours = readSceneColours();
+          built.updateColours(colours);
+          orbitMaterial.color.set(colours.link);
+          charmDeepMaterial.color.set(colours.keyDeep);
+          charmLinkMaterial.color.set(colours.link);
+          dustMaterial.color.set(colours.dust);
+          render();
+        });
 
         if (reduced) {
           rig.rotation.set(-0.12, -0.26, 0.02);
@@ -328,6 +346,7 @@ export function KeyRigObject() {
 
         cleanup = () => {
           stop();
+          stopTheme();
           observer.disconnect();
           visible.disconnect();
           document.removeEventListener("visibilitychange", onVisibility);
@@ -358,5 +377,7 @@ export function KeyRigObject() {
     };
   }, []);
 
-  return <div className="hp-object" ref={host} data-failed={failed} aria-hidden="true" />;
+  return (
+    <div className="hp-object" ref={host} data-fx="off" data-failed={failed} aria-hidden="true" />
+  );
 }

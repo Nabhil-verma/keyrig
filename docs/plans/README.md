@@ -1,6 +1,6 @@
 # Plans that are not executed
 
-Date: 2026-12-06
+Date: 2026-12-17
 
 These files collect the plans that exist in the repository and the reference folders, but are not fully built. Each file has one scope. Read `docs/MAP.md` first for the repository map. The archived audit is at `docs/archive/AUDIT-2026-12-06.md`.
 
@@ -25,6 +25,7 @@ These files collect the plans that exist in the repository and the reference fol
 | P-06 | [Personalization and growth](./06-personalization-and-growth.md) | Partial | `docs/WINDOWS_APP_PLAN.md` section 8.1 and 8.5 | Define the first streak reward. |
 | P-07 | [Codex account connection](./07-codex-account.md) | Not started | Owner request on 2026-12-06 | Choose the local shell or the Worker proxy. |
 | P-08 | [The keyrig super key](./08-super-key.md) | Implemented | Owner request on 2026-12-06 | Inside keyrig only. The vault record, router, panel and tests are done. |
+| P-09 | [Themes, gradients and effects](./THEMES_PLAN.md) | Built | Owner request on 2026-12-17 | Nine themes, Obsidian default, Legacy baseline, effects and scene tokens with tests. |
 
 ## Sources that are not plans
 

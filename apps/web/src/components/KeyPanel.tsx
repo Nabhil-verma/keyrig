@@ -188,6 +188,7 @@ export function KeyPanel({ vault, username, keys, manifests, onChanged, canManag
                   <button
                     type="button"
                     className="btn btn--quiet btn--sm"
+                    data-fx="off"
                     disabled={!canManage}
                     onClick={() => {
                       if (!canManage) {

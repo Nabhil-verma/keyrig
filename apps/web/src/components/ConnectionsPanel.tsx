@@ -299,7 +299,12 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
           )}
 
           <div className="btn-row">
-            <button type="button" className="btn btn--quiet btn--sm" onClick={() => void disconnectGithub()}>
+            <button
+              type="button"
+              className="btn btn--quiet btn--sm"
+              data-fx="off"
+              onClick={() => void disconnectGithub()}
+            >
               <Icon name="trash" size={12} />
               Disconnect GitHub
             </button>
