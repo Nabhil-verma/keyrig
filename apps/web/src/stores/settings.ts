@@ -12,6 +12,7 @@ import {
 } from "../lib/palettes";
 import { browserStorage } from "../lib/browserStorage";
 import { normalizeAutoLockMinutes } from "../lib/autoLock";
+import { hasAccentContrast } from "../lib/contrast";
 
 /**
  * The settings of this device. They are not per account: the theme, the
@@ -250,6 +251,21 @@ function applyAccent(accent: string | null, contrast: ContrastChoice): void {
   root.style.setProperty("--amber-text", accent);
 }
 
+/** Mark a custom accent that cannot reach 3:1 on the current surface (UX-06). */
+function applyAccentWeak(accent: string | null): void {
+  const root = document.documentElement;
+  if (accent === null || typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
+    delete root.dataset.accentWeak;
+    return;
+  }
+  const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
+  if (surface.length > 0 && !hasAccentContrast(accent, surface)) {
+    root.dataset.accentWeak = "true";
+  } else {
+    delete root.dataset.accentWeak;
+  }
+}
+
 /** Keep the browser bar in step with the page background. */
 function applyThemeColor(): void {
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
@@ -296,6 +312,7 @@ export function applySettings(settings: AppSettings): void {
   root.dataset.fontSize = settings.fontSize;
   root.dataset.layoutWidth = settings.layoutWidth;
   applyAccent(settings.accent, settings.accentContrast);
+  applyAccentWeak(settings.accent);
   try {
     storage.setItem(THEME_KEY, theme);
     storage.setItem(PALETTE_KEY, settings.palette);

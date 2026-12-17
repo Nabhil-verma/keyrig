@@ -57,3 +57,21 @@ test("UX-06 arrow keys change the theme", async ({ page }) => {
   await expect(group.getByRole("radio", { name: /^Aurora\b/ })).toBeFocused();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "aurora");
 });
+
+test("UX-06 a weak custom accent keeps the selected segmented label readable", async ({ page }) => {
+  await openAppearance(page);
+  const mode = page.getByRole("group", { name: "Mode" });
+  const dark = mode.getByRole("button", { name: "Dark" });
+
+  await page.locator("#accent").fill("#111114");
+  await expect(page.getByText("This accent is hard to see. Choose a different colour.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-accent-weak", "true");
+  await expect(dark).toHaveCSS("color", "rgb(245, 245, 247)");
+  await expect(dark).toHaveCSS("background-color", "rgb(24, 24, 29)");
+
+  // Reset returns the theme accent, so the selected label uses the key colour again.
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByText("This accent is hard to see. Choose a different colour.")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-accent-weak", "true");
+  await expect(dark).toHaveCSS("color", "rgb(255, 255, 255)");
+});

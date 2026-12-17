@@ -264,4 +264,13 @@ describe("UX-06 themes.css text and control contrast meet the limits", () => {
     expect(legacyDark?.["--state-line-amber"]).toBe("var(--amber-line)");
     expect(legacyDark?.["--state-line-cyan"]).toBe("var(--cyan-line)");
   });
+
+  it("UX-06 a weak custom accent keeps the selected segmented label readable", () => {
+    expect(css).toMatch(
+      /:root\[data-accent-weak="true"\] \.segmented-item\[aria-pressed="true"\]\s*\{[^}]*color:\s*var\(--text\)/,
+    );
+    expect(css).toMatch(
+      /:root\[data-accent-weak="true"\] \.segmented-item\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--surface-3\)/,
+    );
+  });
 });
