@@ -15,7 +15,7 @@ test("PV-01 a production build starts offline from the shell", async ({ page, co
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
   const cached = await page.evaluate(async () => {
-    const cache = await caches.open("keyrig-shell-v1");
+    const cache = await caches.open("keyrig-shell-v2");
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
   expect(cached).toContain("/index.html");
