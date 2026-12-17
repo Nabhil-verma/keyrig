@@ -1,11 +1,12 @@
 import type { KeyboardEvent } from "react";
 import { useRef } from "react";
 import { PALETTES, paletteForKey, type PaletteId } from "../lib/palettes";
+import { themeOriginFromEvent, type ThemeOrigin } from "../lib/themeTransition";
 import { Icon } from "./ui/Icon";
 
 interface ThemePickerProps {
   value: PaletteId;
-  onChange: (palette: PaletteId) => void;
+  onChange: (palette: PaletteId, origin?: ThemeOrigin) => void;
 }
 
 /** The nine theme cards. Tab enters the group and arrow keys move the selection (UX-06). */
@@ -18,11 +19,17 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
       return;
     }
     event.preventDefault();
-    if (next !== value) {
-      onChange(next);
-    }
     const index = PALETTES.findIndex((palette) => palette.id === next);
-    cards.current[index]?.focus();
+    const nextCard = cards.current[index];
+    const rect = nextCard?.getBoundingClientRect();
+    const origin =
+      rect !== undefined
+        ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+        : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    if (next !== value) {
+      onChange(next, origin);
+    }
+    nextCard?.focus();
   };
 
   return (
@@ -44,9 +51,9 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
               aria-checked={selected}
               tabIndex={selected ? 0 : -1}
               className="theme-card"
-              onClick={() => {
+              onClick={(event) => {
                 if (!selected) {
-                  onChange(palette.id);
+                  onChange(palette.id, themeOriginFromEvent(event));
                 }
               }}
             >

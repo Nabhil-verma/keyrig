@@ -226,11 +226,13 @@ export function ThemeFx() {
         case "ring": {
           const previousX = cursor.x;
           const previousY = cursor.y;
+          const targetRadius = cursorTargetRadius();
+          const targetAlpha = cursorTargetAlpha();
           const next = springStep(
             { x: cursor.x, y: cursor.y, vx: cursor.vx, vy: cursor.vy },
             pointer.x,
             pointer.y,
-            clampFxStep(dtMs) / 1000,
+            dtMs / 1000,
             cursorSpec.stiffness,
             cursorSpec.damping,
           );
@@ -238,23 +240,24 @@ export function ThemeFx() {
           cursor.y = next.y;
           cursor.vx = next.vx;
           cursor.vy = next.vy;
-          cursor.radius = approach(cursor.radius, cursorTargetRadius(), dtMs, 60);
-          cursor.alpha = approach(cursor.alpha, cursorTargetAlpha(), dtMs, 60);
+          cursor.radius = approach(cursor.radius, targetRadius, dtMs, 60);
+          cursor.alpha = approach(cursor.alpha, targetAlpha, dtMs, 60);
           drawRing(ctx, cursor.x, cursor.y, cursor.radius, cursorSpec.lineWidth, toRgba(fx, cursor.alpha));
           const moved = Math.hypot(cursor.x - previousX, cursor.y - previousY);
           return (
             moved < 0.1 &&
             Math.hypot(cursor.x - pointer.x, cursor.y - pointer.y) < 0.1 &&
-            Math.abs(cursor.radius - cursorTargetRadius()) < 0.05 &&
-            Math.abs(cursor.alpha - cursorTargetAlpha()) < 0.001
+            Math.abs(cursor.radius - targetRadius) < 0.05 &&
+            Math.abs(cursor.alpha - targetAlpha) < 0.001
           );
         }
         case "light": {
           const previousX = cursor.x;
           const previousY = cursor.y;
+          const targetAlpha = cursorTargetAlpha();
           cursor.x = followStep(cursor.x, pointer.x, dtMs, cursorSpec.follow);
           cursor.y = followStep(cursor.y, pointer.y, dtMs, cursorSpec.follow);
-          cursor.alpha = approach(cursor.alpha, cursorTargetAlpha(), dtMs, 80);
+          cursor.alpha = approach(cursor.alpha, targetAlpha, dtMs, 80);
           const gradient = ctx.createRadialGradient(
             cursor.x,
             cursor.y,
@@ -273,7 +276,7 @@ export function ThemeFx() {
           return (
             moved < 0.1 &&
             Math.hypot(cursor.x - pointer.x, cursor.y - pointer.y) < 0.1 &&
-            Math.abs(cursor.alpha - cursorTargetAlpha()) < 0.001
+            Math.abs(cursor.alpha - targetAlpha) < 0.001
           );
         }
         case "dots": {
@@ -326,16 +329,17 @@ export function ThemeFx() {
           const angle = orbitAngle(time, cursorSpec.orbitMs);
           const x = pointer.x + Math.cos(angle) * cursor.radius;
           const y = pointer.y + Math.sin(angle) * cursor.radius;
-          const outer = cursorSpec.starRadius * 2;
-          drawStar(ctx, x, y, outer, outer * 0.3, angle, toRgba(fx, 0.95));
+          const star = cursorSpec.starRadius;
+          drawStar(ctx, x, y, star, star * 0.32, angle, toRgba(fx, 0.95));
           return false;
         }
         case "disc": {
           const previousX = cursor.x;
           const previousY = cursor.y;
+          const targetRadius = cursorTargetRadius();
           cursor.x = followStep(cursor.x, pointer.x, dtMs, cursorSpec.follow);
           cursor.y = followStep(cursor.y, pointer.y, dtMs, cursorSpec.follow);
-          cursor.radius = approach(cursor.radius, cursorTargetRadius(), dtMs, 70);
+          cursor.radius = approach(cursor.radius, targetRadius, dtMs, 70);
           ctx.fillStyle = toRgba(fx, cursorSpec.opacity);
           ctx.beginPath();
           ctx.arc(cursor.x, cursor.y, cursor.radius, 0, Math.PI * 2);
@@ -344,11 +348,12 @@ export function ThemeFx() {
           return (
             moved < 0.1 &&
             Math.hypot(cursor.x - pointer.x, cursor.y - pointer.y) < 0.1 &&
-            Math.abs(cursor.radius - cursorTargetRadius()) < 0.05
+            Math.abs(cursor.radius - targetRadius) < 0.05
           );
         }
         case "splitRing": {
-          cursor.radius = approach(cursor.radius, cursorTargetRadius(), dtMs, 60);
+          const targetRadius = cursorTargetRadius();
+          cursor.radius = approach(cursor.radius, targetRadius, dtMs, 60);
           const radius = cursor.radius;
           const gradient = ctx.createLinearGradient(
             pointer.x - radius,
@@ -363,7 +368,7 @@ export function ThemeFx() {
           ctx.beginPath();
           ctx.arc(pointer.x, pointer.y, radius, 0, Math.PI * 2);
           ctx.stroke();
-          return Math.abs(cursor.radius - cursorTargetRadius()) < 0.05;
+          return Math.abs(cursor.radius - targetRadius) < 0.05;
         }
       }
     }
@@ -488,7 +493,7 @@ export function ThemeFx() {
             const eased = easeOut(progress);
             const radius = clickSpec.endRadius * eased;
             const alpha =
-              clickSpec.startOpacity + (clickSpec.endOpacity - clickSpec.startOpacity) * progress;
+              clickSpec.startOpacity + (clickSpec.endOpacity - clickSpec.startOpacity) * eased;
             ctx.fillStyle = toRgba(fx, Math.max(0, alpha));
             ctx.beginPath();
             ctx.arc(particle.x, particle.y, radius, 0, Math.PI * 2);

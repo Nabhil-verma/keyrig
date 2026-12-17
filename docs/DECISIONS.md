@@ -158,3 +158,16 @@ binding and no secret.
 
 The connection works only on the Worker host. Local mode has no relay, so it has no GitHub link. The
 browser still holds no client secret. The owner approved this change on 2026-12-06.
+
+## D-25 Themes change colour and motion only (2026-12-17)
+
+keyrig has nine themes. Obsidian is the default and Legacy keeps the first look. A theme changes
+colour and motion only. Layout, spacing and type stay the same. Amber stays the key and cyan stays
+the AI link in every theme: a theme changes their hue, not their role. Tokens live in
+`apps/web/src/styles/themes.css`.
+
+The saved palette and mode apply on `<html>` from `public/theme-init.js` before React starts, so a
+reload does not flash. A user theme or Mode change uses a 520 ms circular View Transitions reveal
+from the click point, or from the card centre for a keyboard action. Reduced motion and browsers
+without View Transitions apply the change at once. Scene materials and the grid read theme tokens and
+update in place. They do not create a second scene.

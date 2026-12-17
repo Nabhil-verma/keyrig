@@ -273,4 +273,13 @@ describe("UX-06 themes.css text and control contrast meet the limits", () => {
       /:root\[data-accent-weak="true"\] \.segmented-item\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--surface-3\)/,
     );
   });
+
+  it("UX-06 the theme reveal disables the default view transition animation", () => {
+    expect(css).toMatch(
+      /::view-transition-old\(root\),\s*::view-transition-new\(root\)\s*\{[^}]*animation:\s*none/,
+    );
+    expect(css).toMatch(
+      /::view-transition-old\(root\),\s*::view-transition-new\(root\)\s*\{[^}]*mix-blend-mode:\s*normal/,
+    );
+  });
 });

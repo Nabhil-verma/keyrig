@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { shouldAnimateVaultScene, vaultScenePixelRatio } from "../../lib/vaultScene";
 import { buildKeyModel } from "../../lib/keyModel";
+import { observeSceneTheme, readSceneColours } from "../../lib/sceneTheme";
 
 /**
  * Backlog #10: the first-run and vault-unlock scene.
@@ -73,12 +74,18 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         const rig = new THREE.Group();
         world.add(rig);
 
+        let colours = readSceneColours();
+
         // The same key as the home plate. One model, one look.
-        const built = buildKeyModel(THREE, {
-          geometry: trackGeometry,
-          material: trackMaterial,
-          texture: trackTexture,
-        });
+        const built = buildKeyModel(
+          THREE,
+          {
+            geometry: trackGeometry,
+            material: trackMaterial,
+            texture: trackTexture,
+          },
+          colours,
+        );
         const key = built.group;
         rig.add(key);
 
@@ -96,9 +103,12 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         };
         fitScene(size);
 
+        const orbitMaterial = trackMaterial(
+          new THREE.MeshBasicMaterial({ color: colours.link, transparent: true, opacity: 0.24 }),
+        ) as import("three").MeshBasicMaterial;
         const orbit = new THREE.Mesh(
           trackGeometry(new THREE.TorusGeometry(built.span.x * 0.34, 0.006, 4, 96)),
-          trackMaterial(new THREE.MeshBasicMaterial({ color: 0x5ce8d6, transparent: true, opacity: 0.24 })),
+          orbitMaterial,
         );
         orbit.rotation.set(1.1, 0.2, 0.4);
         world.add(orbit);
@@ -128,6 +138,14 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
           mount.dataset.running = String(next);
         };
         const render = (): void => renderer.render(world, camera);
+        const stopTheme = observeSceneTheme(() => {
+          colours = readSceneColours();
+          built.updateColours(colours);
+          orbitMaterial.color.set(colours.link);
+          if (!document.hidden) {
+            render();
+          }
+        });
         // Read the document state each time. A tab that was hidden during load
         // sends no later event, so a snapshot can leave the scene paused.
         const shouldAnimate = (): boolean =>
@@ -225,6 +243,7 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
 
         cleanup = () => {
           stop();
+          stopTheme();
           resizeObserver.disconnect();
           intersection.disconnect();
           document.removeEventListener("visibilitychange", onVisibility);

@@ -174,6 +174,9 @@ Each component shows one part of a screen.
 | `ProfilePanel.tsx` | The profile: provider, model, key, base URL and budget. |
 | `RolesPanel.tsx` | The role list and the role assignment. |
 | `Shelf.tsx` | The setup drawer with the keys, the super keys, the profile and the roles. |
+| `ThemeBackdrop.tsx` | The fixed theme glow, grid and grain layers behind every page (BR-01, UX-06). |
+| `ThemeFx.tsx` | The cursor and click effects canvas. It is off for touch, reduced motion and delete controls (BR-02, UX-06). |
+| `ThemePicker.tsx` | The nine theme cards with arrow-key selection (UX-06). |
 | `ScrollActions.tsx` | The two actions that appear after the visitor scrolls past the hero. |
 | `BackendPanel.tsx` | The optional shared account: sign-up, sign-in, the role and the role list (D-07, Phase 3). |
 | `ToolStudio.tsx` | The local tool list, the form, the agent draft, the import and the test run. |
@@ -207,7 +210,7 @@ Each store saves one record in this browser. Each record has a schema version
 
 | File | What it saves |
 |---|---|
-| `settings.ts` | The theme, motion, density, budget, auto-lock and guard-prompt settings. It is also the `useSettings` hook. |
+| `settings.ts` | The theme palette, mode and effects, motion, density, budget, auto-lock and guard-prompt settings. It is also the `useSettings` hook. |
 | `toolSettings.ts` | The agent tool switches and the risk acknowledgement. |
 | `toolStore.ts` | The tool records of this device: the user tools and the copies of the built-in tools. |
 | `routeStore.ts` | The route: the provider, the model and the key for each mode. |
@@ -249,7 +252,12 @@ These files are pure helpers. They save nothing and they render nothing.
 | `deltaBuffer.ts` | Join the stream deltas into one render for each frame (PV-08). |
 | `modelOptions.ts` | Merge the provider list and the catalog into the picker list (PV-11). |
 | `motion.ts` | The shared motion variants and the ease-out curve. |
+| `contrast.ts` | WCAG contrast helpers for the theme and custom accent checks (UX-06). |
+| `fx.ts` | Cursor and click effect data and pure particle math (BR-02, UX-06). |
+| `palettes.ts` | The nine theme ids, names, modes and arrow-key order (BR-01, UX-06). |
+| `sceneTheme.ts` | Read scene colours from theme tokens and watch for theme changes (BR-01, UX-06). |
 | `theme.ts` | Read and apply the theme. |
+| `themeTransition.ts` | The circular View Transitions theme reveal (UX-06). |
 | `pendingPrompt.ts` | Hand one prompt from the settings page to the composer. |
 | `threadExport.ts` | One thread as Markdown, and the download helper. |
 | `receipt.ts` | The totals of a thread and its SVG receipt card. |
@@ -268,6 +276,7 @@ source file next to them: they read `index.html`, `public/_headers`,
 | File | What it does |
 |---|---|
 | `styles.css` | The design tokens, the components and the public page styles. |
+| `themes.css` | The nine theme tokens, gradients, theme cards and effects styles (BR-01, UX-06). |
 | `home.css` | The landing page layout, the 3D stage and the scroll scene. |
 | `workspace.css` | The styles of the `/app` workspace. |
 
@@ -358,7 +367,7 @@ package.
 
 | Path | What it holds |
 |---|---|
-| `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab, worker-network and probe. |
+| `e2e/` | The Playwright specs: smoke, pages, errors, offline, accounts, connectors, vault transfer, vault scene, auto-lock, two-tab, worker-network, probe and themes. |
 | `sites-preview/` | The Worker for the Freebuff Sites preview: the static host, the hosted model, the optional backend (`backend.mjs`) and the GitHub relay (`githubRelay.mjs`). |
 | `tools/check-layers.mjs` | The layer check (AR-01). |
 | `tools/fake-provider.mjs` | The local provider for a test with no key. Port 8788. |
@@ -366,5 +375,5 @@ package.
 | `tools/make-og-card.mjs` | Draw `public/brand/og-card.png` with no dependency. |
 | `docs/` | Current documents: architecture, map, product rules, security, style, glossary, test plan, brand, connections, decisions, roles, agent tools and the Windows plans. |
 | `docs/archive/` | Dated records: the audit from 2026-12-06 and the old desktop note. |
-| `docs/design/` | Design records: the hosted model design. |
+| `docs/design/` | Design records: the hosted model design and the theme screenshots. |
 | `docs/plans/` | One plan for each item that is not executed. Start at `docs/plans/README.md`. |

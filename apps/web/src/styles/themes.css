@@ -940,3 +940,10 @@
     scale: 1 !important;
   }
 }
+
+/* The theme reveal replaces the default cross-fade (UX-06). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

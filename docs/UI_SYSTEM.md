@@ -1,14 +1,16 @@
 # UI_SYSTEM — the keyrig design system
 
-Date: 2026-12-14
+Date: 2026-12-17
 Status: current. Every page uses these rules.
-Tokens live in `apps/web/src/styles/styles.css` under `:root` and `[data-theme="light"]`.
+Tokens live in `apps/web/src/styles/themes.css`, with base tokens in `apps/web/src/styles/styles.css`.
+The app has nine themes. Obsidian is the default. Legacy is the baseline look.
 
 ## 1. Rule of the system
 
 One job for each panel. One meaning for each color. One scale for space and type.
 Amber is always the key. Cyan is always the AI link. Red is always an error or a destructive action.
-Dark is the default theme. The light theme uses the same tokens.
+Obsidian dark is the default theme. A theme changes hue and motion only, never the role of a
+colour: amber is still the key and cyan is still the AI link.
 
 ## 2. Spacing
 
@@ -80,6 +82,10 @@ Rules:
 | `--danger-soft` | `rgba(242,112,107,.10)` | `rgba(180,35,24,.08)` | Error tint |
 | `--danger-line` | `rgba(242,112,107,.34)` | `rgba(180,35,24,.30)` | Error border |
 
+The table shows Legacy, the baseline theme. The nine themes use the same token names and change only
+their hue. Each theme has its own values in `themes.css`; dark-only themes lock Mode to dark. A custom
+accent replaces the key colour and leaves the link colour.
+
 Rules:
 
 1. Amber marks a key, a key action or a key state. Do not use amber for Send, Stop or a general
@@ -95,7 +101,8 @@ Contrast:
 
 1. Text at 11 px must reach 4.5:1 on its surface.
 2. A border that carries meaning must reach 3:1.
-3. Check both themes. Do not trust a value because it looks right.
+3. Check all nine themes in each mode that the theme has. Do not trust a value because it looks right.
+   Text must reach 4.5:1. Controls and focus rings must reach 3:1.
 
 ## 5. Border, radius and shadow
 
@@ -120,8 +127,8 @@ Rules:
 |---|---|
 | Rest | Surface and 1 px line. |
 | Hover | One surface step, or one line step. No movement. |
-| Focus | 2 px cyan ring, 2 px offset. Always visible. |
-| Pressed | One surface step darker. No scale. |
+| Focus | 2 px `--cyan` ring, 2 px offset. Always visible. |
+| Pressed | One surface step darker. Buttons scale to 0.97 for 90 ms and return in 120 ms. Reduced motion removes the scale. |
 | Disabled | 45% opacity, no pointer events, `aria-disabled` stays. |
 | Selected | Role line and a soft tint. |
 | Error | `--danger` border and text. One action. |
@@ -152,6 +159,12 @@ Rules:
 3. With `prefers-reduced-motion`, stop transforms, the home deck and the ticker. Use opacity or no
    motion.
 4. The app motion setting also stops motion. Both conditions apply.
+5. A user theme or Mode change uses a 520 ms circular reveal from the click point, or from the card
+   centre for a keyboard action. Reduced motion and browsers without View Transitions apply the
+   change at once.
+6. With reduced motion, cursor and click effects, ambient glow motion, the theme reveal and the
+   button press scale stop. Gradients stay as static colour.
+7. The effects canvas has no frame at rest. A scene pauses when it is off screen or the tab is hidden.
 
 ## 8. Components
 
@@ -177,7 +190,7 @@ Rules:
 
 Before a page is done:
 
-1. View it in dark and light theme.
+1. View it in each theme that applies. Check dark and light where the theme has both.
 2. View it at 1440 px and at 390 px.
 3. Use only the keyboard.
 4. Turn on reduced motion.

@@ -3,6 +3,11 @@ import { Icon } from "../../components/ui/Icon";
 import { ThemePicker } from "../../components/ThemePicker";
 import { hasAccentContrast } from "../../lib/contrast";
 import { isDarkOnlyPalette, type PaletteId } from "../../lib/palettes";
+import {
+  startThemeTransition,
+  themeOriginFromEvent,
+  type ThemeOrigin,
+} from "../../lib/themeTransition";
 import { Section } from "./Section";
 
 function Segmented<T extends string>({
@@ -16,7 +21,7 @@ function Segmented<T extends string>({
   label: string;
   value: T;
   options: ReadonlyArray<{ value: T; label: string }>;
-  onChange: (value: T) => void;
+  onChange: (value: T, origin?: ThemeOrigin) => void;
   disabled?: boolean;
   hint?: string | undefined;
 }) {
@@ -31,7 +36,7 @@ function Segmented<T extends string>({
             className="segmented-item"
             aria-pressed={value === option.value}
             disabled={disabled}
-            onClick={() => onChange(option.value)}
+            onClick={(event) => onChange(option.value, themeOriginFromEvent(event))}
           >
             {option.label}
           </button>
@@ -59,11 +64,16 @@ export function AppearanceSection() {
   const surface = readColourToken("--surface");
   const weakAccent = settings.accent !== null && surface.length > 0 && !hasAccentContrast(settings.accent, surface);
 
-  const choosePalette = (palette: PaletteId): void => {
+  const reveal = (apply: () => void, origin?: ThemeOrigin): void => {
+    const point = origin ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    startThemeTransition(apply, reducedMotion, point);
+  };
+
+  const choosePalette = (palette: PaletteId, origin?: ThemeOrigin): void => {
     if (palette === settings.palette) {
       return;
     }
-    writeSettings({ palette });
+    reveal(() => writeSettings({ palette }), origin);
   };
 
   return (
@@ -79,7 +89,12 @@ export function AppearanceSection() {
         value={settings.theme}
         disabled={darkOnly}
         hint={darkOnly ? "This theme has a dark mode only." : undefined}
-        onChange={(theme) => writeSettings({ theme })}
+        onChange={(theme, origin) => {
+          if (theme === settings.theme) {
+            return;
+          }
+          reveal(() => writeSettings({ theme }), origin);
+        }}
         options={[
           { value: "dark", label: "Dark" },
           { value: "light", label: "Light" },

@@ -5,7 +5,7 @@
 import type { PaletteId } from "./palettes";
 
 export const MAX_FX_PARTICLES = 60;
-export const FX_EASE_OUT = [0.16, 1, 0.3, 1] as const;
+const FX_EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 export type CursorFxSpec =
   | { kind: "none" }
@@ -114,8 +114,6 @@ export type ClickFxSpec =
       endWidth: number;
       durationMs: number;
     };
-
-export type ClickFxKind = Exclude<ClickFxSpec["kind"], "none">;
 
 export const CURSOR_FX: Record<PaletteId, CursorFxSpec> = {
   obsidian: {
@@ -233,14 +231,12 @@ export function getClickFx(palette: PaletteId): ClickFxSpec {
 
 /** One live visual element of a click burst. */
 export interface FxParticle {
-  kind: ClickFxKind;
   x: number;
   y: number;
   bornAt: number;
   delayMs: number;
   durationMs: number;
   slot: number;
-  slots: number;
   seed: number;
 }
 
@@ -288,49 +284,35 @@ export function createClickParticles(
   if (spec.kind === "none") {
     return [];
   }
-  const make = (
-    kind: ClickFxKind,
-    slot: number,
-    slots: number,
-    delayMs: number,
-    durationMs: number,
-  ): FxParticle => ({
-    kind,
+  const make = (slot: number, delayMs: number, durationMs: number): FxParticle => ({
     x,
     y,
     bornAt,
     delayMs,
     durationMs,
     slot,
-    slots,
     seed: particleSeed(seed, slot),
   });
 
   switch (spec.kind) {
     case "ringTwoPhase":
-      return [make("ringTwoPhase", 0, 1, 0, spec.shrinkMs + spec.expandMs)];
+      return [make(0, 0, spec.shrinkMs + spec.expandMs)];
     case "rays":
-      return Array.from({ length: spec.count }, (_, slot) =>
-        make("rays", slot, spec.count, 0, spec.durationMs),
-      );
+      return Array.from({ length: spec.count }, (_, slot) => make(slot, 0, spec.durationMs));
     case "twoRings":
       return Array.from({ length: 2 }, (_, slot) =>
-        make("twoRings", slot, 2, slot * spec.delayMs, spec.durationMs),
+        make(slot, slot * spec.delayMs, spec.durationMs),
       );
     case "discRing":
-      return [make("discRing", 0, 1, 0, spec.ringMs)];
+      return [make(0, 0, spec.ringMs)];
     case "sparks":
-      return Array.from({ length: spec.count }, (_, slot) =>
-        make("sparks", slot, spec.count, 0, spec.durationMs),
-      );
+      return Array.from({ length: spec.count }, (_, slot) => make(slot, 0, spec.durationMs));
     case "stars":
-      return Array.from({ length: spec.count }, (_, slot) =>
-        make("stars", slot, spec.count, 0, spec.durationMs),
-      );
+      return Array.from({ length: spec.count }, (_, slot) => make(slot, 0, spec.durationMs));
     case "disc":
-      return [make("disc", 0, 1, 0, spec.durationMs)];
+      return [make(0, 0, spec.durationMs)];
     case "splitRing":
-      return [make("splitRing", 0, 1, 0, spec.durationMs)];
+      return [make(0, 0, spec.durationMs)];
   }
 }
 

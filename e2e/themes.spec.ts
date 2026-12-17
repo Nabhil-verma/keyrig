@@ -3,6 +3,18 @@ import { expect, test, type Page } from "@playwright/test";
 const USERNAME = `themes${Date.now().toString(36)}`;
 const PASSWORD = "keyrig-themes-password";
 
+const THEMES = [
+  ["obsidian", "Obsidian"],
+  ["legacy", "Legacy"],
+  ["aurum", "Aurum"],
+  ["tide", "Tide"],
+  ["midnight", "Midnight"],
+  ["ember", "Ember"],
+  ["nebula", "Nebula"],
+  ["rosewood", "Rosewood"],
+  ["aurora", "Aurora"],
+] as const;
+
 async function openAppearance(page: Page): Promise<void> {
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Create your keyrig account" })).toBeVisible();
@@ -13,6 +25,27 @@ async function openAppearance(page: Page): Promise<void> {
   await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(page.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
+}
+
+async function countFxPixels(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>("canvas.theme-fx");
+    if (canvas === null) {
+      return -1;
+    }
+    const context = canvas.getContext("2d");
+    if (context === null) {
+      return -1;
+    }
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let count = 0;
+    for (let index = 3; index < data.length; index += 4) {
+      if (data[index] > 0) {
+        count += 1;
+      }
+    }
+    return count;
+  });
 }
 
 test("UX-06 arrow keys change the theme", async ({ page }) => {
@@ -74,4 +107,168 @@ test("UX-06 a weak custom accent keeps the selected segmented label readable", a
   await expect(page.getByText("This accent is hard to see. Choose a different colour.")).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveAttribute("data-accent-weak", "true");
   await expect(dark).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
+test("UX-06 each theme can be selected and stays after reload", async ({ page }) => {
+  await openAppearance(page);
+  const group = page.getByRole("radiogroup", { name: "Theme" });
+
+  for (const [id, name] of THEMES) {
+    const card = group.getByRole("radio", { name: new RegExp(`^${name}\\b`) });
+    const wasSelected = (await card.getAttribute("aria-checked")) === "true";
+    if (!wasSelected) {
+      await card.click();
+    }
+    await expect(card).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-palette", id);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("keyrig.palette"))).toBe(id);
+    if (!wasSelected) {
+      // A user change also writes the versioned settings record.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const raw = localStorage.getItem("keyrig.settings.v1");
+            const settings = raw === null ? {} : (JSON.parse(raw) as { data?: { palette?: string } });
+            return settings.data?.palette;
+          }),
+        )
+        .toBe(id);
+    }
+  }
+
+  // Aurora is the last selection. It must survive a full reload.
+  await page.reload();
+  await expect(page.locator(".auth-submit")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "aurora");
+});
+
+test("AR-03 the saved theme is on html before React starts", async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("keyrig.palette", "nebula");
+      localStorage.setItem("keyrig.theme", "light");
+    } catch {
+      // Storage can be blocked in a private window. The app still starts.
+    }
+  });
+  await page.route("**/src/app/main.tsx*", (route) => route.abort());
+  await page.goto("/");
+  // Nebula has a dark mode only, so the boot script applies dark.
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "nebula");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("UX-06 a theme change reveals from the click point", async ({ page }) => {
+  await openAppearance(page);
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    const store = window as unknown as {
+      __themeReveals?: Array<{
+        keyframes: { clipPath?: string[] };
+        options: { duration?: number; easing?: string; pseudoElement?: string };
+      }>;
+    };
+    store.__themeReveals = [];
+    const original = root.animate.bind(root);
+    root.animate = ((keyframes: unknown, options: unknown) => {
+      store.__themeReveals?.push({
+        keyframes: keyframes as { clipPath?: string[] },
+        options: (options ?? {}) as { duration?: number; easing?: string; pseudoElement?: string },
+      });
+      return original(
+        keyframes as Parameters<typeof original>[0],
+        options as Parameters<typeof original>[1],
+      );
+    }) as typeof root.animate;
+  });
+
+  const group = page.getByRole("radiogroup", { name: "Theme" });
+  const aurum = group.getByRole("radio", { name: /^Aurum\b/ });
+  const box = await aurum.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) {
+    return;
+  }
+  const clickX = box.x + box.width / 2;
+  const clickY = box.y + box.height / 2;
+  await page.mouse.click(clickX, clickY);
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "aurum");
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __themeReveals?: unknown[] }).__themeReveals?.length ?? 0,
+      ),
+    )
+    .toBeGreaterThan(0);
+
+  const reveals = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __themeReveals?: Array<{
+            keyframes: { clipPath?: string[] };
+            options: { duration?: number; easing?: string; pseudoElement?: string };
+          }>;
+        }
+      ).__themeReveals ?? [],
+  );
+  const reveal = reveals.find((item) => item.options?.pseudoElement === "::view-transition-new(root)");
+  expect(reveal).toBeTruthy();
+  expect(reveal?.options.duration).toBe(520);
+  expect(reveal?.options.easing).toBe("cubic-bezier(0.22, 1, 0.36, 1)");
+  const start = /^circle\(0px at ([0-9.]+)px ([0-9.]+)px\)$/.exec(reveal?.keyframes.clipPath?.[0] ?? "");
+  expect(start).not.toBeNull();
+  expect(Math.abs(Number(start?.[1]) - clickX)).toBeLessThan(1);
+  expect(Math.abs(Number(start?.[2]) - clickY)).toBeLessThan(1);
+  expect(reveal?.keyframes.clipPath?.[1]).toMatch(/^circle\([0-9.]+px at [0-9.]+px [0-9.]+px\)$/);
+});
+
+test("UX-06 reduced motion creates no effects canvas", async ({ page }) => {
+  await openAppearance(page);
+  const fx = page.locator("canvas.theme-fx");
+  await expect(fx).toHaveCount(1);
+
+  const motion = page.getByRole("group", { name: "Motion" });
+  await motion.getByRole("button", { name: "Reduced" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await expect(fx).toHaveCount(0);
+
+  await motion.getByRole("button", { name: "Full" }).click();
+  await expect(fx).toHaveCount(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(fx).toHaveCount(0);
+});
+
+test.describe("touch pointer", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("UX-06 a touch device gets no cursor effect", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("canvas.theme-fx")).toHaveCount(1);
+    expect(
+      await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches),
+    ).toBe(false);
+
+    // A touch pointer move must not draw a cursor mark.
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          clientX: 160,
+          clientY: 260,
+          pointerType: "touch",
+          bubbles: true,
+        }),
+      );
+    });
+    await page.waitForTimeout(150);
+    expect(await countFxPixels(page)).toBe(0);
+
+    // A tap may show a click burst, but no cursor mark stays.
+    await page.touchscreen.tap(100, 200);
+    await page.waitForTimeout(1300);
+    expect(await countFxPixels(page)).toBe(0);
+  });
 });

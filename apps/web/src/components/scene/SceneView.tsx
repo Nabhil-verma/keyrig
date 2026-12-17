@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyrigScene } from "@keyrig/core";
 import { Icon } from "../ui/Icon";
+import { observeSceneTheme, readSceneColours, type SceneColours } from "../../lib/sceneTheme";
 
 /**
  * keyrig renders the scene. The model sends data only, so a scene cannot run
@@ -109,11 +110,32 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           }
         }
 
-        const grid = new THREE.GridHelper(24, 24, 0x272e3b, 0x1d2430);
+        const grid = new THREE.GridHelper(24, 24, readSceneColours().grid, readSceneColours().gridSoft);
         world.add(grid);
+
+        const paintGrid = (next: SceneColours): void => {
+          const attribute = grid.geometry.getAttribute("color") as import("three").BufferAttribute | undefined;
+          if (attribute === undefined) {
+            return;
+          }
+          const lineColour = new THREE.Color(next.grid);
+          const softColour = new THREE.Color(next.gridSoft);
+          for (let index = 0; index <= 24; index += 1) {
+            const colour = index === 12 ? lineColour : softColour;
+            for (let vertex = 0; vertex < 4; vertex += 1) {
+              attribute.setXYZ(index * 4 + vertex, colour.r, colour.g, colour.b);
+            }
+          }
+          attribute.needsUpdate = true;
+        };
+        paintGrid(readSceneColours());
 
         const draw = (): void => renderer.render(world, camera);
         draw();
+        const stopTheme = observeSceneTheme(() => {
+          paintGrid(readSceneColours());
+          draw();
+        });
 
         let dragging = false;
         let lastX = 0;
@@ -169,6 +191,7 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
         observer.observe(mount);
 
         cleanup = () => {
+          stopTheme();
           observer.disconnect();
           canvas.removeEventListener("pointerdown", onDown);
           canvas.removeEventListener("pointermove", onMove);
