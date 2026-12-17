@@ -3,6 +3,10 @@ import type { KeyrigScene } from "@keyrig/core";
 import { Icon } from "../ui/Icon";
 import { observeSceneTheme, readSceneColours, type SceneColours } from "../../lib/sceneTheme";
 
+const GRID_DIVISIONS = 24;
+const GRID_CENTRE = GRID_DIVISIONS / 2;
+const GRID_VERTICES_PER_LINE = 4;
+
 /**
  * keyrig renders the scene. The model sends data only, so a scene cannot run
  * code. three.js loads on demand, so a chat without a scene pays nothing.
@@ -110,7 +114,8 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           }
         }
 
-        const grid = new THREE.GridHelper(24, 24, readSceneColours().grid, readSceneColours().gridSoft);
+        const colours = readSceneColours();
+        const grid = new THREE.GridHelper(GRID_DIVISIONS, GRID_DIVISIONS, colours.grid, colours.gridSoft);
         world.add(grid);
 
         const paintGrid = (next: SceneColours): void => {
@@ -120,15 +125,14 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           }
           const lineColour = new THREE.Color(next.grid);
           const softColour = new THREE.Color(next.gridSoft);
-          for (let index = 0; index <= 24; index += 1) {
-            const colour = index === 12 ? lineColour : softColour;
-            for (let vertex = 0; vertex < 4; vertex += 1) {
-              attribute.setXYZ(index * 4 + vertex, colour.r, colour.g, colour.b);
+          for (let index = 0; index <= GRID_DIVISIONS; index += 1) {
+            const colour = index === GRID_CENTRE ? lineColour : softColour;
+            for (let vertex = 0; vertex < GRID_VERTICES_PER_LINE; vertex += 1) {
+              attribute.setXYZ(index * GRID_VERTICES_PER_LINE + vertex, colour.r, colour.g, colour.b);
             }
           }
           attribute.needsUpdate = true;
         };
-        paintGrid(readSceneColours());
 
         const draw = (): void => renderer.render(world, camera);
         draw();
