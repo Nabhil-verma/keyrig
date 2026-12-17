@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { applySettings, getSettings } from "../stores/settings";
 import { Site } from "./Site";
 import "../styles/styles.css";
+import "../styles/themes.css";
 import "../styles/home.css";
 import "../styles/workspace.css";
 
