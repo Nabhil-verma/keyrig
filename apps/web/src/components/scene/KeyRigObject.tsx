@@ -358,5 +358,7 @@ export function KeyRigObject() {
     };
   }, []);
 
-  return <div className="hp-object" ref={host} data-failed={failed} aria-hidden="true" />;
+  return (
+    <div className="hp-object" ref={host} data-fx="off" data-failed={failed} aria-hidden="true" />
+  );
 }

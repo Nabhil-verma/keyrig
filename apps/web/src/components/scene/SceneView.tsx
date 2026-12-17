@@ -235,7 +235,7 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           Save image
         </button>
       </figcaption>
-      <div className="scene-canvas" ref={host} />
+      <div className="scene-canvas" ref={host} data-fx="off" />
       {error !== null ? <p className="hint">{error}</p> : <p className="hint">Drag to turn the scene. Use the wheel to zoom.</p>}
     </figure>
   );

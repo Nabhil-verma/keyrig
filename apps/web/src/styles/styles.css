@@ -709,11 +709,7 @@ body::before {
   letter-spacing: -0.005em;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease,
-    transform 80ms ease;
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
+    scale 120ms var(--ease-ui);
 }
 
 .btn:disabled {
@@ -2204,7 +2200,7 @@ body::after {
 
 .btn--glow {
   box-shadow: 0 0 0 0 var(--amber-soft);
-  transition: box-shadow 220ms ease, background 120ms ease, transform 80ms ease;
+  transition: box-shadow 220ms ease, background 120ms ease, scale 120ms var(--ease-ui);
 }
 
 .btn--glow:hover:not(:disabled) {
@@ -2681,7 +2677,8 @@ body::after {
   font-weight: 600;
   padding: 7px 14px;
   cursor: pointer;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease,
+    scale 120ms var(--ease-ui);
 }
 
 .segmented-item:hover {
@@ -2758,7 +2755,8 @@ body::after {
   text-transform: uppercase;
   padding: 6px 12px 6px 8px;
   cursor: pointer;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease,
+    scale 120ms var(--ease-ui);
 }
 
 .settings-switch-dot {

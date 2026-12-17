@@ -21,6 +21,7 @@ import { SiteFooter, SiteHeader } from "./SiteChrome";
 import { EASE_OUT } from "../lib/motion";
 import { ScrollActions } from "../components/ScrollActions";
 import { ThemeBackdrop } from "../components/ThemeBackdrop";
+import { ThemeFx } from "../components/ThemeFx";
 
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
@@ -93,6 +94,7 @@ export function Site() {
   return (
     <MotionConfig reducedMotion={reducedMotion ? "always" : "never"}>
       <ThemeBackdrop />
+      {reducedMotion ? null : <ThemeFx />}
       <ScrollProgress />
       {route === "/" ? <ScrollActions /> : null}
       {workspaceReady ? (

@@ -263,7 +263,13 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
           Skip the scene
         </button>
       </div>
-      <div className="vault-scene-canvas" ref={host} data-failed={failed} aria-hidden="true" />
+      <div
+        className="vault-scene-canvas"
+        ref={host}
+        data-fx="off"
+        data-failed={failed}
+        aria-hidden="true"
+      />
       <figcaption>Amber is the key. Cyan is the link. The scene stays in this browser.</figcaption>
     </figure>
   );

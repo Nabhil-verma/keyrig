@@ -374,6 +374,7 @@ export function ToolStudio() {
                 <button
                   type="button"
                   className="btn btn--quiet btn--sm"
+                  data-fx="off"
                   onClick={() => {
                     registry.remove(entry.tool.id);
                     refresh();

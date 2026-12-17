@@ -743,6 +743,7 @@
   cursor: pointer;
   transition:
     transform 160ms var(--ease-ui),
+    scale 120ms var(--ease-ui),
     border-color 120ms ease,
     background 120ms ease,
     box-shadow 120ms ease;
@@ -877,6 +878,13 @@
   color: var(--muted);
 }
 
+/* A weak custom accent must not make the selected label faint (UX-06). */
+:root[data-accent-weak="true"] .segmented-item[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--control-line-strong);
+  background: var(--surface-3);
+}
+
 .hint-group {
   display: flex;
   flex-direction: column;
@@ -900,4 +908,35 @@
 
 .settings-warn svg {
   flex: none;
+}
+
+/* ==========================================================================
+   Cursor and click effects (BR-02, UX-06)
+   ========================================================================== */
+.theme-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Every button scales to 0.97 on press. The class rules add their own scale
+   transition. Delete controls keep the scale but turn the canvas effects off. */
+:where(button:not(:disabled):not(.ws-popover-backdrop)) {
+  transition: scale 120ms var(--ease-ui);
+}
+
+:root:not([data-motion="reduced"]) :where(button:not(:disabled):not(.ws-popover-backdrop)):active,
+:root:not([data-motion="reduced"]) .btn:active:not(:disabled) {
+  scale: 0.97;
+  transition-duration: 90ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :where(button:not(:disabled):not(.ws-popover-backdrop)):active,
+  .btn:active:not(:disabled) {
+    scale: 1 !important;
+  }
 }
