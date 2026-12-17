@@ -124,3 +124,25 @@ export function isDarkOnlyPalette(id: PaletteId): boolean {
 export function normalizeToggle(value: unknown): Toggle {
   return value === "off" ? "off" : "on";
 }
+
+/** Move the theme selection with the keyboard. Arrow keys wrap at both ends. */
+export function paletteForKey(current: PaletteId, key: string): PaletteId | null {
+  const index = PALETTES.findIndex((palette) => palette.id === current);
+  if (index < 0) {
+    return null;
+  }
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown":
+      return PALETTES[(index + 1) % PALETTES.length]?.id ?? null;
+    case "ArrowLeft":
+    case "ArrowUp":
+      return PALETTES[(index - 1 + PALETTES.length) % PALETTES.length]?.id ?? null;
+    case "Home":
+      return PALETTES[0]?.id ?? null;
+    case "End":
+      return PALETTES[PALETTES.length - 1]?.id ?? null;
+    default:
+      return null;
+  }
+}

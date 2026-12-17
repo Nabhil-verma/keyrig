@@ -1,4 +1,8 @@
-import { useSettings, writeSettings } from "../../stores/settings";
+import { useReducedMotionPreference, useSettings, writeSettings } from "../../stores/settings";
+import { Icon } from "../../components/ui/Icon";
+import { ThemePicker } from "../../components/ThemePicker";
+import { hasAccentContrast } from "../../lib/contrast";
+import { isDarkOnlyPalette, type PaletteId } from "../../lib/palettes";
 import { Section } from "./Section";
 
 function Segmented<T extends string>({
@@ -6,11 +10,15 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
+  hint,
 }: {
   label: string;
   value: T;
   options: ReadonlyArray<{ value: T; label: string }>;
   onChange: (value: T) => void;
+  disabled?: boolean;
+  hint?: string | undefined;
 }) {
   return (
     <div className="field">
@@ -22,28 +30,55 @@ function Segmented<T extends string>({
             type="button"
             className="segmented-item"
             aria-pressed={value === option.value}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
           >
             {option.label}
           </button>
         ))}
       </div>
+      {hint ? <p className="hint">{hint}</p> : null}
     </div>
   );
 }
 
+/** Read a token that the selected theme wrote to the document (UX-06). */
+function readColourToken(name: string): string {
+  if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
+    return "";
+  }
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 export function AppearanceSection() {
   const settings = useSettings();
+  const reducedMotion = useReducedMotionPreference();
+  const darkOnly = isDarkOnlyPalette(settings.palette);
+  const themeKeyColour = readColourToken("--amber") || "#000000";
+  const colourValue = settings.accent ?? themeKeyColour;
+  const surface = readColourToken("--surface");
+  const weakAccent = settings.accent !== null && surface.length > 0 && !hasAccentContrast(settings.accent, surface);
+
+  const choosePalette = (palette: PaletteId): void => {
+    if (palette === settings.palette) {
+      return;
+    }
+    writeSettings({ palette });
+  };
+
   return (
     <Section
       id="appearance"
       eyebrow="Appearance"
       title="How keyrig looks"
-      text="The theme, the motion, the density and the accent stay on this device."
+      text="The theme, the mode, the motion, the density and the accent stay on this device."
     >
+      <ThemePicker value={settings.palette} onChange={choosePalette} />
       <Segmented
-        label="Theme"
+        label="Mode"
         value={settings.theme}
+        disabled={darkOnly}
+        hint={darkOnly ? "This theme has a dark mode only." : undefined}
         onChange={(theme) => writeSettings({ theme })}
         options={[
           { value: "dark", label: "Dark" },
@@ -51,6 +86,50 @@ export function AppearanceSection() {
           { value: "system", label: "System" },
         ]}
       />
+
+      <div className="settings-row">
+        <div className="settings-row-copy">
+          <strong>Cursor effect</strong>
+          <p>A small mark follows the pointer in themes that have a cursor effect.</p>
+        </div>
+        <button
+          type="button"
+          className="settings-switch"
+          aria-label="Cursor effect"
+          aria-pressed={settings.cursorFx === "on"}
+          onClick={() => writeSettings({ cursorFx: settings.cursorFx === "on" ? "off" : "on" })}
+        >
+          <span className="settings-switch-dot" />
+          {settings.cursorFx === "on" ? "On" : "Off"}
+        </button>
+      </div>
+
+      <div className="settings-row">
+        <div className="settings-row-copy">
+          <strong>Click effect</strong>
+          <p>A small burst shows at the click point in themes that have a click effect.</p>
+        </div>
+        <button
+          type="button"
+          className="settings-switch"
+          aria-label="Click effect"
+          aria-pressed={settings.clickFx === "on"}
+          onClick={() => writeSettings({ clickFx: settings.clickFx === "on" ? "off" : "on" })}
+        >
+          <span className="settings-switch-dot" />
+          {settings.clickFx === "on" ? "On" : "Off"}
+        </button>
+      </div>
+
+      {settings.palette === "legacy" || reducedMotion ? (
+        <div className="hint-group">
+          {settings.palette === "legacy" ? (
+            <p className="hint">Legacy sets the effects to off. You can turn them on.</p>
+          ) : null}
+          {reducedMotion ? <p className="hint">Reduced motion stops all effects.</p> : null}
+        </div>
+      ) : null}
+
       <Segmented
         label="Motion"
         value={settings.motion}
@@ -98,7 +177,7 @@ export function AppearanceSection() {
         ]}
       />
       <p className="hint">
-        A high contrast makes the amber and cyan lines stronger. It does not change their meaning.
+        A high contrast makes the key and link lines stronger. It does not change their meaning.
       </p>
 
       <div className="field">
@@ -108,10 +187,10 @@ export function AppearanceSection() {
             id="accent"
             type="color"
             className="settings-color"
-            value={settings.accent ?? "#f5b83d"}
+            value={colourValue}
             onChange={(event) => writeSettings({ accent: event.target.value })}
           />
-          <span className="mono settings-accent-value">{settings.accent ?? "brand amber"}</span>
+          <span className="mono settings-accent-value">{colourValue}</span>
           <button
             type="button"
             className="btn btn--ghost btn--sm"
@@ -121,9 +200,15 @@ export function AppearanceSection() {
             Reset
           </button>
         </div>
+        {weakAccent ? (
+          <p className="settings-warn" role="status">
+            <Icon name="alert" size={12} />
+            This accent is hard to see. Choose a different colour.
+          </p>
+        ) : null}
         <p className="hint">
-          The brand kit gives amber to the key and cyan to the AI link. A custom accent replaces amber on both
-          themes. Cyan stays cyan.
+          The key colour follows the theme. A custom accent replaces the key colour. The link colour stays the
+          same.
         </p>
       </div>
     </Section>

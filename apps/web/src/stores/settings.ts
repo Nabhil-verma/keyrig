@@ -309,6 +309,9 @@ export function applySettings(settings: AppSettings): void {
     window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
       if (getSettings().theme === "system") {
         applySettings(getSettings());
+        for (const listener of listeners) {
+          listener();
+        }
       }
     });
   }

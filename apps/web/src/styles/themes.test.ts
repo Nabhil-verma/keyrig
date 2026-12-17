@@ -98,6 +98,8 @@ describe("BR-01 each theme in palettes.ts has a CSS block", () => {
         for (const name of REQUIRED_TOKENS) {
           expect(tokens?.[name], `${palette.id} ${mode} ${name}`).toBeTruthy();
         }
+        const grid = parseColor(tokens?.["--grid"]);
+        expect(grid?.[3] ?? 0, `${palette.id} ${mode} --grid must be visible`).toBeGreaterThan(0);
         const gradient = gradientBlocks.get(`${palette.id}-${mode}`) ?? gradientBlocks.get(palette.id);
         expect(gradient?.["--grad-bg"], `${palette.id} ${mode} --grad-bg`).toBeTruthy();
         expect(gradient?.["--grad-glow"], `${palette.id} ${mode} --grad-glow`).toBeTruthy();
