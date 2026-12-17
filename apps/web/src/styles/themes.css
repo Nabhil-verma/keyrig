@@ -100,3 +100,219 @@
   --grad-glow: none;
   color-scheme: light;
 }
+
+/* Obsidian: the default theme. Deep black with bright white. */
+[data-palette="obsidian"][data-theme="dark"] {
+  --bg: #050506;
+  --bg-deep: #040404;
+  --surface: #0C0C0F;
+  --surface-2: #121216;
+  --surface-3: #18181D;
+  --line: #24242B;
+  --line-soft: #1B1B20;
+  --line-strong: #42424B;
+  --text: #F5F5F7;
+  --text-soft: #C9C9D1;
+  --muted: #9494A0;
+  --amber: #FFFFFF;
+  --amber-strong: #D1D1D1;
+  --amber-soft: rgba(255, 255, 255, 0.09);
+  --amber-line: rgba(255, 255, 255, 0.32);
+  --amber-text: #FFFFFF;
+  --cyan: #9DB8D6;
+  --cyan-strong: #8197AF;
+  --cyan-soft: rgba(157, 184, 214, 0.09);
+  --cyan-line: rgba(157, 184, 214, 0.32);
+  --cyan-text: #9DB8D6;
+  --control-line: #6E6E7A;
+  --control-line-strong: #909099;
+  --state-line-amber: #FFFFFF;
+  --state-line-cyan: #9DB8D6;
+  --mark-amber: #FFFFFF;
+  --mark-cyan: #9DB8D6;
+  --on-accent: #050506;
+  --backdrop: rgba(5, 5, 6, 0.84);
+  --shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  --grid: rgba(245, 245, 247, 0.035);
+  --grain-opacity: 0.035;
+  --selection: rgba(157, 184, 214, 0.28);
+  --spot: rgba(157, 184, 214, 0.11);
+  --fx-color: #FFFFFF;
+  --danger: #FF7A75;
+  --danger-strong: #D96863;
+  --danger-soft: rgba(255, 122, 117, 0.1);
+  --danger-line: rgba(255, 122, 117, 0.34);
+  --danger-text: #FF7A75;
+  color-scheme: dark;
+}
+
+[data-palette="obsidian"][data-theme="light"] {
+  --bg: #F7F7F8;
+  --bg-deep: #EDEDEE;
+  --surface: #FFFFFF;
+  --surface-2: #F6F6F8;
+  --surface-3: #EDEDF0;
+  --line: #DEDEE3;
+  --line-soft: #E6E6E9;
+  --line-strong: #B7B7BE;
+  --text: #0A0A0C;
+  --text-soft: #34343C;
+  --muted: #5C5C66;
+  --amber: #0A0A0C;
+  --amber-strong: #08080A;
+  --amber-soft: rgba(10, 10, 12, 0.09);
+  --amber-line: rgba(10, 10, 12, 0.32);
+  --amber-text: #0A0A0C;
+  --cyan: #2F5578;
+  --cyan-strong: #274662;
+  --cyan-soft: rgba(47, 85, 120, 0.09);
+  --cyan-line: rgba(47, 85, 120, 0.32);
+  --cyan-text: #2F5578;
+  --control-line: #7C7C87;
+  --control-line-strong: #606068;
+  --state-line-amber: #0A0A0C;
+  --state-line-cyan: #2F5578;
+  --mark-amber: #0A0A0C;
+  --mark-cyan: #2F5578;
+  --on-accent: #FFFFFF;
+  --backdrop: rgba(247, 247, 248, 0.84);
+  --shadow: 0 20px 45px rgba(10, 10, 12, 0.1);
+  --grid: rgba(10, 10, 12, 0.04);
+  --grain-opacity: 0.02;
+  --selection: rgba(47, 85, 120, 0.28);
+  --spot: rgba(47, 85, 120, 0.11);
+  --fx-color: #0A0A0C;
+  --danger: #B42318;
+  --danger-strong: #991E14;
+  --danger-soft: rgba(180, 35, 24, 0.1);
+  --danger-line: rgba(180, 35, 24, 0.34);
+  --danger-text: #B42318;
+  color-scheme: light;
+}
+
+/* Obsidian gradients. */
+[data-palette="obsidian"][data-theme="dark"] {
+  --grad-bg: linear-gradient(180deg, #0E0E12 0%, #050506 45%);
+  --grad-glow: radial-gradient(80% 55% at 50% -10%, rgb(255 255 255 / .07), transparent 70%);
+}
+
+[data-palette="obsidian"][data-theme="light"] {
+  --grad-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F7F8 45%);
+  --grad-glow: none;
+}
+
+/* Backdrop layers sit below the grid and the content. */
+.theme-backdrop,
+.theme-backdrop > i {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.theme-backdrop {
+  z-index: -1;
+  background: var(--grad-bg);
+  overflow: hidden;
+}
+
+.theme-backdrop > i {
+  background: var(--grad-glow);
+}
+
+/* Acrylic surfaces: translucent over the backdrop. Solid with reduced motion. */
+:root {
+  --glass-blend: 78%;
+  --glass-blur: 14px;
+}
+
+:root[data-palette]:not([data-palette="legacy"]) .ws {
+  background: transparent;
+}
+
+:root[data-palette]:not([data-palette="legacy"]) .ws-top,
+:root[data-palette]:not([data-palette="legacy"]) .ws-rail,
+:root[data-palette]:not([data-palette="legacy"]) .ws-head,
+:root[data-palette]:not([data-palette="legacy"]) .ws-inspector {
+  background: color-mix(in srgb, var(--surface) var(--glass-blend), transparent);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+:root[data-palette]:not([data-palette="legacy"]) .hp-cell {
+  background: color-mix(in srgb, var(--bg) var(--glass-blend), transparent);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+:root[data-palette]:not([data-palette="legacy"]) .hp-cell:hover {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+:root[data-palette]:not([data-palette="legacy"]) .hp-ticker {
+  background: color-mix(in srgb, var(--surface-2) var(--glass-blend), transparent);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .ws-top,
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .ws-rail,
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .ws-head,
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .ws-inspector {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .hp-ticker {
+  background: var(--surface-2);
+  backdrop-filter: none;
+}
+
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .hp-cell,
+:root[data-motion="reduced"][data-palette]:not([data-palette="legacy"]) .hp-cell:hover {
+  background: var(--bg);
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-palette]:not([data-palette="legacy"]) .ws-top,
+  :root[data-palette]:not([data-palette="legacy"]) .ws-rail,
+  :root[data-palette]:not([data-palette="legacy"]) .ws-head,
+  :root[data-palette]:not([data-palette="legacy"]) .ws-inspector {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+
+  :root[data-palette]:not([data-palette="legacy"]) .hp-ticker {
+    background: var(--surface-2);
+    backdrop-filter: none;
+  }
+
+  :root[data-palette]:not([data-palette="legacy"]) .hp-cell,
+  :root[data-palette]:not([data-palette="legacy"]) .hp-cell:hover {
+    background: var(--bg);
+    backdrop-filter: none;
+  }
+}
+
+/* The main panel gets one 1 px top edge. Legacy keeps its first look. */
+:root[data-palette]:not([data-palette="legacy"]) .ws-main {
+  background-image: linear-gradient(90deg, transparent, var(--amber-line), transparent);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: top center;
+}
+
+/* Obsidian uses no coloured glow. The general Send button uses text fill. */
+:root[data-palette="obsidian"] .btn--glow,
+:root[data-palette="obsidian"] .btn--glow:hover:not(:disabled) {
+  box-shadow: none;
+}
+
+:root[data-palette="obsidian"] .ws-composer .btn--primary {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+:root[data-palette="obsidian"] .ws-composer .btn--primary:hover:not(:disabled) {
+  background: var(--text-soft);
+  border-color: var(--text-soft);
+  color: var(--bg);
+}
