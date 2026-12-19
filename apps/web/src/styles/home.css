@@ -293,6 +293,16 @@
   opacity: 0.85;
 }
 
+/* The tiny plate labels need the soft text colour on the new theme backdrops. */
+:root[data-palette]:not([data-palette="legacy"]) .hp-object-head-state,
+:root[data-palette]:not([data-palette="legacy"]) .hp-prov-label {
+  color: var(--text-soft);
+}
+
+:root[data-palette]:not([data-palette="legacy"]) .hp-object-head-state {
+  opacity: 1;
+}
+
 /* Two rules split the plate into a header, the object and the facts. */
 .hp-object-rule {
   position: absolute;

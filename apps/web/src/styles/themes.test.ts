@@ -361,4 +361,13 @@ describe("BR-01 the home page reads the theme grain and shadow tokens", () => {
     expect(homeCss).toMatch(/\.hp-card\s*\{[^}]*box-shadow:\s*var\(--shadow-card\)/);
     expect(homeCss).not.toMatch(/\[data-theme="light"\] \.hp-card/);
   });
+
+  it("BR-01 the tiny home plate labels use the soft text colour in new themes", () => {
+    expect(homeCss).toMatch(
+      /:root\[data-palette\]:not\(\[data-palette="legacy"\]\) \.hp-object-head-state,\s*:root\[data-palette\]:not\(\[data-palette="legacy"\]\) \.hp-prov-label\s*\{[^}]*color:\s*var\(--text-soft\)/,
+    );
+    expect(homeCss).toMatch(
+      /:root\[data-palette\]:not\(\[data-palette="legacy"\]\) \.hp-object-head-state\s*\{[^}]*opacity:\s*1/,
+    );
+  });
 });
