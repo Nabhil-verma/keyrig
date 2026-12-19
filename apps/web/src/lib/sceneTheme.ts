@@ -21,12 +21,31 @@ export const FALLBACK_SCENE_COLOURS: SceneColours = {
   dust: "#c6ced9",
 };
 
+/** Turn a CSS color(srgb) value into rgb() for three.js. */
+export function normaliseColour(value: string): string {
+  const trimmed = value.trim();
+  const match = /^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/i.exec(trimmed);
+  if (!match) {
+    return trimmed;
+  }
+  const byte = (text: string | undefined): number =>
+    Math.round(Math.min(1, Math.max(0, Number(text ?? 0))) * 255);
+  const r = byte(match[1]);
+  const g = byte(match[2]);
+  const b = byte(match[3]);
+  const alpha = match[4];
+  if (alpha !== undefined && Number(alpha) < 1) {
+    return `rgba(${r}, ${g}, ${b}, ${Number(alpha)})`;
+  }
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 function resolveColour(value: string): string {
   if (!value.includes("color-mix(") && !value.includes("var(")) {
-    return value;
+    return normaliseColour(value);
   }
   if (typeof document === "undefined" || document.body === null) {
-    return value;
+    return normaliseColour(value);
   }
   const probe = document.createElement("span");
   probe.style.display = "none";
@@ -34,7 +53,7 @@ function resolveColour(value: string): string {
   document.body.appendChild(probe);
   const resolved = getComputedStyle(probe).color;
   probe.remove();
-  return resolved.length > 0 ? resolved : value;
+  return normaliseColour(resolved.length > 0 ? resolved : value);
 }
 
 export function readSceneColours(): SceneColours {
