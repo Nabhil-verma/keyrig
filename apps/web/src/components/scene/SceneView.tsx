@@ -208,6 +208,15 @@ export function SceneView({ scene }: { scene: KeyrigScene }) {
           for (const material of materials) {
             material.dispose();
           }
+          grid.geometry.dispose();
+          const gridMaterial = grid.material;
+          if (Array.isArray(gridMaterial)) {
+            for (const material of gridMaterial) {
+              material.dispose();
+            }
+          } else {
+            gridMaterial.dispose();
+          }
           renderer.dispose();
           canvas.remove();
           canvasRef.current = null;
