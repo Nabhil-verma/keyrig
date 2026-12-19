@@ -140,6 +140,32 @@ test("UX-06 rapid arrow keys keep every step in ThemePicker", async ({ page }) =
   await expect(card(page, "Obsidian")).toHaveAttribute("aria-checked", "true");
 });
 
+test("UX-06 rapid Mode clicks keep the last choice", async ({ page }) => {
+  await openAppearance(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  // Click Light then Dark before the view transition updates the saved value.
+  await page.evaluate(() => {
+    const group = document.querySelector<HTMLElement>('[role="group"][aria-label="Mode"]');
+    const buttons = Array.from(group?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    for (const name of ["Light", "Dark"]) {
+      buttons.find((button) => button.textContent?.trim() === name)?.click();
+    }
+  });
+  await page.waitForTimeout(900);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("keyrig.mode"))).toBe("dark");
+  const mode = page.getByRole("group", { name: "Mode" });
+  await expect(mode.getByRole("button", { name: "Dark", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(mode.getByRole("button", { name: "Light", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
 test("AR-03 Legacy shows effects off and restores them on another theme", async ({ page }) => {
   await openAppearance(page);
   const cursor = page.getByRole("button", { name: "Cursor effect" });

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { isEffectOn, useReducedMotionPreference, useSettings, writeSettings } from "../../stores/settings";
 import { Icon } from "../../components/ui/Icon";
 import { ThemePicker } from "../../components/ThemePicker";
@@ -57,6 +58,10 @@ function readColourToken(name: string): string {
 
 export function AppearanceSection() {
   const settings = useSettings();
+  // Mode changes run behind a view transition, so the saved value lags a fast
+  // click sequence. Read and update the pending choice first (UX-06).
+  const modePending = useRef<"dark" | "light" | "system" | null>(null);
+  const modeValue = modePending.current ?? settings.theme;
   const reducedMotion = useReducedMotionPreference();
   const darkOnly = isDarkOnlyPalette(settings.palette);
   const legacy = settings.palette === "legacy";
@@ -72,6 +77,12 @@ export function AppearanceSection() {
     startThemeTransition(apply, reducedMotion, point);
   };
 
+  useEffect(() => {
+    if (modePending.current === settings.theme) {
+      modePending.current = null;
+    }
+  }, [settings.theme]);
+
   const choosePalette = (palette: PaletteId, origin?: ThemeOrigin): void => {
     reveal(() => writeSettings({ palette }), origin);
   };
@@ -86,13 +97,15 @@ export function AppearanceSection() {
       <ThemePicker value={settings.palette} onChange={choosePalette} />
       <Segmented
         label="Mode"
-        value={settings.theme}
+        value={modeValue}
         disabled={darkOnly}
         hint={darkOnly ? "This theme has a dark mode only." : undefined}
         onChange={(theme, origin) => {
-          if (theme === settings.theme) {
+          const active = modePending.current ?? settings.theme;
+          if (theme === active) {
             return;
           }
+          modePending.current = theme === settings.theme ? null : theme;
           reveal(() => writeSettings({ theme }), origin);
         }}
         options={[
