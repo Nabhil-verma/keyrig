@@ -326,7 +326,7 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
       ) : null}
 
       {error !== null ? (
-        <p className="callout" role="alert">
+        <p className="callout callout--danger" role="alert">
           {error}
         </p>
       ) : null}

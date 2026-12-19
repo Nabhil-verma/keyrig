@@ -202,7 +202,7 @@ export function ProfilePanel({
             onChange={(event) => onBaseUrlChange(event.target.value)}
           />
           {baseUrlCheck?.warning ? (
-            <div className="callout" role={baseUrlCheck.allowed ? undefined : "alert"}>
+            <div className={`callout${baseUrlCheck.allowed ? "" : " callout--danger"}`} role={baseUrlCheck.allowed ? undefined : "alert"}>
               <strong>{baseUrlCheck.allowed ? "Custom endpoint." : "Blocked endpoint."}</strong>{" "}
               {baseUrlCheck.warning}
             </div>

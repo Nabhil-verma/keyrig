@@ -63,6 +63,19 @@ const REQUIRED_TOKENS = [
   "--amber-soft",
   "--amber-line",
   "--amber-text",
+  "--warn",
+  "--warn-strong",
+  "--warn-soft",
+  "--warn-line",
+  "--warn-text",
+  "--state-line-warn",
+  "--error",
+  "--error-strong",
+  "--error-soft",
+  "--error-line",
+  "--error-text",
+  "--shadow-float",
+  "--shadow-card",
   "--cyan",
   "--cyan-strong",
   "--cyan-soft",
@@ -185,14 +198,31 @@ function contrast(fg: Rgba, bg: Rgba): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-const TEXT_TOKENS = ["--text", "--text-soft", "--muted", "--amber-text", "--cyan-text", "--danger-text"] as const;
+const TEXT_TOKENS = [
+  "--text",
+  "--text-soft",
+  "--muted",
+  "--amber-text",
+  "--cyan-text",
+  "--danger-text",
+  "--warn-text",
+  "--error-text",
+] as const;
 const TEXT_BACKGROUNDS = ["--bg", "--surface", "--surface-2"] as const;
-const CONTROL_TOKENS = ["--control-line", "--control-line-strong", "--state-line-amber", "--state-line-cyan"] as const;
+const CONTROL_TOKENS = [
+  "--control-line",
+  "--control-line-strong",
+  "--state-line-amber",
+  "--state-line-warn",
+  "--state-line-cyan",
+] as const;
 const CONTROL_BACKGROUNDS = ["--surface", "--surface-2"] as const;
 const TINTS = [
   ["--amber-text", "--amber-soft"],
   ["--cyan-text", "--cyan-soft"],
   ["--danger-text", "--danger-soft"],
+  ["--warn-text", "--warn-soft"],
+  ["--error-text", "--error-soft"],
 ] as const;
 
 describe("UX-06 themes.css text and control contrast meet the limits", () => {
@@ -262,7 +292,40 @@ describe("UX-06 themes.css text and control contrast meet the limits", () => {
     expect(legacyDark?.["--control-line"]).toBe("var(--line)");
     expect(legacyDark?.["--control-line-strong"]).toBe("var(--line-strong)");
     expect(legacyDark?.["--state-line-amber"]).toBe("var(--amber-line)");
+    expect(legacyDark?.["--state-line-warn"]).toBe("var(--state-line-amber)");
     expect(legacyDark?.["--state-line-cyan"]).toBe("var(--cyan-line)");
+  });
+
+  it("BR-02 Legacy keeps its first look with amber aliases for warnings and errors", () => {
+    for (const key of ["legacy-dark", "legacy-light"]) {
+      const tokens = tokenBlocks.get(key);
+      for (const name of ["--warn", "--warn-strong", "--warn-soft", "--warn-line", "--warn-text"]) {
+        expect(tokens?.[name], `${key} ${name}`).toBe(`var(--amber${name.slice("--warn".length)})`);
+      }
+      for (const name of ["--error", "--error-strong", "--error-soft", "--error-line", "--error-text"]) {
+        expect(tokens?.[name], `${key} ${name}`).toBe(`var(--amber${name.slice("--error".length)})`);
+      }
+      expect(tokens?.["--state-line-warn"]).toBe("var(--state-line-amber)");
+    }
+    expect(tokenBlocks.get("legacy-dark")?.["--shadow-float"]).toBe("0 24px 50px -28px rgba(0, 0, 0, 0.7)");
+    expect(tokenBlocks.get("legacy-light")?.["--shadow-card"]).toContain("rgba(14, 17, 22, 0.34)");
+  });
+
+  it("BR-02 new themes give warnings and errors their own colours", () => {
+    for (const [key, tokens] of tokenBlocks) {
+      if (!tokens["--bg"] || key.startsWith("legacy-")) continue;
+      const warn = resolveColor(tokens, "--warn");
+      const amber = resolveColor(tokens, "--amber");
+      const cyan = resolveColor(tokens, "--cyan");
+      const error = resolveColor(tokens, "--error");
+      const danger = resolveColor(tokens, "--danger");
+      expect(warn, `${key} --warn`).not.toBeNull();
+      if (warn && amber) expect(warn, `${key} warning differs from key`).not.toEqual(amber);
+      if (warn && cyan) expect(warn, `${key} warning differs from link`).not.toEqual(cyan);
+      expect(error, `${key} error aliases danger`).toEqual(danger);
+      if (error && amber) expect(error, `${key} error differs from key`).not.toEqual(amber);
+      if (error && cyan) expect(error, `${key} error differs from link`).not.toEqual(cyan);
+    }
   });
 
   it("UX-06 a weak custom accent keeps the selected segmented label readable", () => {

@@ -151,6 +151,10 @@ body::before {
   color: var(--amber-text);
 }
 
+.eyebrow--warn {
+  color: var(--warn-text);
+}
+
 .muted {
   color: var(--muted);
 }
@@ -479,6 +483,12 @@ body::before {
   color: var(--amber-text);
   border-color: var(--amber-line);
   background: var(--amber-soft);
+}
+
+.chip--warn {
+  color: var(--warn-text);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
 }
 
 .chip--cyan {
@@ -1006,8 +1016,8 @@ body::before {
 }
 
 .callout {
-  border-left: 2px solid var(--amber);
-  background: var(--amber-soft);
+  border-left: 2px solid var(--warn);
+  background: var(--warn-soft);
   border-radius: 0 7px 7px 0;
   padding: 8px 10px;
   margin-top: 10px;
@@ -1017,6 +1027,21 @@ body::before {
 }
 
 .callout--cyan {
+  border-left-color: var(--cyan);
+  background: var(--cyan-soft);
+}
+
+.callout--warn {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.callout--danger {
+  border-left-color: var(--error);
+  background: var(--error-soft);
+}
+
+:root[data-palette="legacy"] .callout--warn {
   border-left-color: var(--cyan);
   background: var(--cyan-soft);
 }
@@ -1369,8 +1394,8 @@ body::before {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid var(--amber-line);
-  background: var(--amber-soft);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
   color: var(--text-soft);
   border-radius: 9px;
   padding: 7px 10px;
@@ -1379,7 +1404,7 @@ body::before {
 }
 
 .composer-block svg {
-  color: var(--amber-text);
+  color: var(--warn-text);
   flex: none;
 }
 
@@ -1438,16 +1463,16 @@ body::before {
 .error-card {
   display: flex;
   gap: 10px;
-  border: 1px solid var(--amber-line);
+  border: 1px solid var(--error-line);
   border-left-width: 2px;
   border-radius: 10px;
-  background: var(--amber-soft);
+  background: var(--error-soft);
   padding: 11px 12px;
   margin-top: 10px;
 }
 
 .error-glyph {
-  color: var(--amber-text);
+  color: var(--error-text);
   flex: none;
   margin-top: 1px;
 }
@@ -1469,14 +1494,14 @@ body::before {
   font-size: 9px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--amber-text);
+  color: var(--error-text);
 }
 
 .error-code {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 9.5px;
   color: var(--muted);
-  border-left: 1px solid var(--amber-line);
+  border-left: 1px solid var(--error-line);
   padding-left: 8px;
 }
 
@@ -2852,7 +2877,21 @@ body::after {
 
 .inline-error {
   margin: 0;
-  border-color: var(--bad-line, var(--line-strong));
+  border-color: var(--error-line);
+}
+
+.inline-error.callout {
+  border-left-color: var(--error);
+  background: var(--error-soft);
+}
+
+:root[data-palette="legacy"] .inline-error {
+  border-color: var(--line-strong);
+}
+
+:root[data-palette="legacy"] .inline-error.callout {
+  border-left-color: var(--line-strong);
+  background: var(--amber-soft);
 }
 
 .mcp-row {
@@ -3326,7 +3365,7 @@ body::after {
   max-height: 88vh;
   overflow: auto;
   padding: 22px;
-  border: 1px solid var(--state-line-amber);
+  border: 1px solid var(--state-line-warn);
   border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -3350,9 +3389,9 @@ body::after {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  color: var(--amber-text);
-  background: var(--amber-soft);
-  border: 1px solid var(--state-line-amber);
+  color: var(--warn-text);
+  background: var(--warn-soft);
+  border: 1px solid var(--state-line-warn);
 }
 
 .approval-head .chip {
@@ -3405,9 +3444,9 @@ body::after {
 .risk-box {
   margin: 12px 0;
   padding: 12px 14px;
-  border: 1px solid var(--state-line-amber);
+  border: 1px solid var(--state-line-warn);
   border-radius: 12px;
-  background: var(--amber-soft);
+  background: var(--warn-soft);
 }
 
 .risk-box strong {
@@ -3477,9 +3516,9 @@ body::after {
 .trace-item[data-state="denied"] .trace-icon,
 .trace-item[data-state="blocked"] .trace-icon,
 .trace-item[data-state="error"] .trace-icon {
-  color: var(--amber-text);
-  background: var(--amber-soft);
-  border-color: var(--state-line-amber);
+  color: var(--error-text);
+  background: var(--error-soft);
+  border-color: var(--error-line);
 }
 
 .trace-line {
@@ -3709,11 +3748,15 @@ body::after {
 }
 
 .tool-diff-line--add {
+  color: var(--text-soft);
+}
+
+:root[data-palette="legacy"] .tool-diff-line--add {
   color: var(--cyan-text);
 }
 
 .tool-diff-line--remove {
-  color: var(--amber-text);
+  color: var(--error-text);
 }
 
 .tool-warn-backdrop {
@@ -3735,7 +3778,7 @@ body::after {
   max-height: 88vh;
   overflow: auto;
   padding: 24px;
-  border: 1px solid var(--amber-line);
+  border: 1px solid var(--warn-line);
   border-radius: 20px;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -3754,9 +3797,9 @@ body::after {
   height: 36px;
   flex: none;
   border-radius: 11px;
-  border: 1px solid var(--amber-line);
-  background: var(--amber-soft);
-  color: var(--amber-text);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--warn-text);
 }
 
 .tool-warn-head h2 {

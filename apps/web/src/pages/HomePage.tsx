@@ -283,7 +283,7 @@ function ProvenanceBar() {
               {example.keyLabel}
             </span>
             <span className="chip">{example.tokens}</span>
-            <span className={`chip ${example.priced ? "" : "chip--amber"}`}>
+            <span className={`chip ${example.priced ? "" : "chip--warn"}`}>
               <Icon name="wallet" size={10} />
               {example.cost}
             </span>
@@ -398,7 +398,7 @@ function RouteCard({ item, index, progress }: RouteCardProps) {
           {item.keyLabel}
         </span>
         <span className="chip">{item.tokens}</span>
-        <span className={`chip ${item.priced ? "chip--cyan" : "chip--amber"}`}>
+        <span className={`chip ${item.priced ? "chip--cyan" : "chip--warn"}`}>
           <Icon name="wallet" size={10} />
           {item.cost}
         </span>

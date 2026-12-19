@@ -31,7 +31,7 @@ function PermissionChips({ permissions }: { permissions: ToolPermission[] }) {
       {permissions.map((permission) => (
         <span
           key={permission}
-          className={`chip ${permission === "none" ? "chip--plain" : "chip--amber"}`}
+          className={`chip ${permission === "none" ? "chip--plain" : "chip--warn"}`}
         >
           {PERMISSION_LABELS[permission]}
         </span>
@@ -39,7 +39,7 @@ function PermissionChips({ permissions }: { permissions: ToolPermission[] }) {
       {permissions
         .filter((permission) => PERMISSION_DATA_LABELS[permission] === "Can send data out")
         .map((permission) => (
-          <span key={`${permission}-data`} className="chip chip--amber">
+          <span key={`${permission}-data`} className="chip chip--warn">
             {PERMISSION_DATA_LABELS[permission]}
           </span>
         ))}

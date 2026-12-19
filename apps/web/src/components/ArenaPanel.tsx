@@ -222,7 +222,7 @@ export function ArenaPanel({ models, canRun, blockReason, onRun, onPick, saved =
                   <>
                     <p className="arena-text">{result.text}</p>
                     <footer className="arena-result-foot">
-                      <span className={`chip ${result.pricingKnown ? "" : "chip--amber"}`}>
+                      <span className={`chip ${result.pricingKnown ? "" : "chip--warn"}`}>
                         <Icon name="wallet" size={10} />
                         {result.pricingKnown
                           ? `${formatUsd(result.costUsd, true)} estimated`

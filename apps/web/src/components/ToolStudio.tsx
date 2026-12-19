@@ -57,7 +57,7 @@ function permissionChips(permissions: readonly ToolPermission[]) {
   return permissions.map((permission) => (
     <span
       key={permission}
-      className={`chip ${permission === "none" ? "chip--plain" : "chip--amber"}`}
+      className={`chip ${permission === "none" ? "chip--plain" : "chip--warn"}`}
     >
       {PERMISSION_LABELS[permission]}
     </span>
