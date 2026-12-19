@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { buildKeyModel } from "../../lib/keyModel";
+import { observeSceneMotion, readSceneMotionReduced } from "../../lib/sceneMotion";
 import { observeSceneTheme, readSceneColours } from "../../lib/sceneTheme";
 
 /** The camera sits here, and the key is scaled to a share of the frame. */
@@ -36,8 +37,6 @@ export function KeyRigObject() {
       return;
     }
 
-    const reduced =
-      typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let disposed = false;
     let cleanup: (() => void) | null = null;
 
@@ -232,20 +231,28 @@ export function KeyRigObject() {
           charmDeepMaterial.color.set(colours.keyDeep);
           charmLinkMaterial.color.set(colours.link);
           dustMaterial.color.set(colours.dust);
-          render();
+          if (!document.hidden) {
+            render();
+          }
         });
-
-        if (reduced) {
-          rig.rotation.set(-0.12, -0.26, 0.02);
-          render();
-        }
 
         let frame = 0;
         let running = false;
         let elapsed = 0;
+        let reduced = readSceneMotionReduced();
+        let onScreen = true;
         const clock = new THREE.Clock();
+        const stillPose = (): void => {
+          rig.rotation.set(-0.12, -0.26, 0.02);
+        };
+        const shouldAnimate = (): boolean => !disposed && !reduced && onScreen && !document.hidden;
 
         const draw = (): void => {
+          frame = 0;
+          if (!shouldAnimate()) {
+            running = false;
+            return;
+          }
           const delta = Math.min(clock.getDelta(), 0.05);
           elapsed += delta;
 
@@ -285,7 +292,7 @@ export function KeyRigObject() {
         };
 
         const start = (): void => {
-          if (running || reduced || disposed) {
+          if (running || !shouldAnimate()) {
             return;
           }
           running = true;
@@ -301,13 +308,23 @@ export function KeyRigObject() {
           }
         };
 
-        if (reduced) {
-          render();
-        } else {
-          start();
-          window.addEventListener("pointermove", onPointer, { passive: true });
-          window.addEventListener("scroll", onScroll, { passive: true });
-        }
+        const sync = (): void => {
+          mount.dataset.motion = reduced ? "still" : "full";
+          if (shouldAnimate()) {
+            start();
+            return;
+          }
+          stop();
+          if (reduced) {
+            stillPose();
+          }
+          if (!document.hidden) {
+            render();
+          }
+        };
+
+        window.addEventListener("pointermove", onPointer, { passive: true });
+        window.addEventListener("scroll", onScroll, { passive: true });
 
         const visible = new IntersectionObserver(
           (entries) => {
@@ -315,24 +332,28 @@ export function KeyRigObject() {
             if (!entry) {
               return;
             }
-            if (entry.isIntersecting) {
-              start();
-            } else {
-              stop();
-            }
+            onScreen = entry.isIntersecting;
+            sync();
           },
           { threshold: 0.02 },
         );
         visible.observe(mount);
 
         const onVisibility = (): void => {
-          if (document.hidden) {
-            stop();
-          } else {
-            start();
-          }
+          sync();
         };
         document.addEventListener("visibilitychange", onVisibility);
+
+        const stopMotion = observeSceneMotion(() => {
+          const next = readSceneMotionReduced();
+          if (next === reduced) {
+            return;
+          }
+          reduced = next;
+          sync();
+        });
+
+        sync();
 
         const onResize = (): void => {
           const next = measure();
@@ -347,6 +368,7 @@ export function KeyRigObject() {
         cleanup = () => {
           stop();
           stopTheme();
+          stopMotion();
           observer.disconnect();
           visible.disconnect();
           document.removeEventListener("visibilitychange", onVisibility);

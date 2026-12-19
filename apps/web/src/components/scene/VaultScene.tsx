@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { shouldAnimateVaultScene, vaultScenePixelRatio } from "../../lib/vaultScene";
 import { buildKeyModel } from "../../lib/keyModel";
+import { observeSceneMotion, readSceneMotionReduced } from "../../lib/sceneMotion";
 import { observeSceneTheme, readSceneColours } from "../../lib/sceneTheme";
 
 /**
@@ -127,11 +128,7 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         let frame = 0;
         let running = false;
         let visible = true;
-        const motionQuery =
-          typeof window.matchMedia === "function"
-            ? window.matchMedia("(prefers-reduced-motion: reduce)")
-            : null;
-        let reduced = motionQuery?.matches ?? false;
+        let reduced = readSceneMotionReduced();
         const startedAt = performance.now();
 
         const setRunning = (next: boolean): void => {
@@ -223,12 +220,11 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         );
         intersection.observe(mount);
 
-        const onMotion = (): void => {
-          reduced = motionQuery?.matches ?? false;
+        const stopMotion = observeSceneMotion(() => {
+          reduced = readSceneMotionReduced();
           mount.dataset.motion = reduced ? "still" : "full";
           sync();
-        };
-        motionQuery?.addEventListener("change", onMotion);
+        });
 
         const onResize = (): void => {
           const next = measure();
@@ -247,7 +243,7 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
           resizeObserver.disconnect();
           intersection.disconnect();
           document.removeEventListener("visibilitychange", onVisibility);
-          motionQuery?.removeEventListener("change", onMotion);
+          stopMotion();
           for (const geometry of geometries) {
             geometry.dispose();
           }
