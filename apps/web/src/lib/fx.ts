@@ -464,23 +464,54 @@ export function orbitAngle(timeMs: number, orbitMs: number): number {
   return (2 * Math.PI * (timeMs % orbitMs)) / orbitMs;
 }
 
-/** Turn a hex colour token into a canvas rgba() value. */
-export function toRgba(colour: string, alpha: number): string {
-  const safeAlpha = Math.min(1, Math.max(0, alpha));
-  const trimmed = colour.trim();
-  const long = /^#([0-9a-f]{6})$/i.exec(trimmed);
+function fxChannel(value: number, scale: number): number {
+  return Math.round(Math.min(255, Math.max(0, value * scale)));
+}
+
+function parseFxColour(value: string): [number, number, number] | null {
+  const long = /^#([0-9a-f]{6})$/i.exec(value);
   const longDigits = long?.[1];
   if (longDigits) {
     const n = Number.parseInt(longDigits, 16);
-    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${safeAlpha})`;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  const short = /^#([0-9a-f]{3})$/i.exec(trimmed);
+  const short = /^#([0-9a-f]{3})$/i.exec(value);
   const shortDigits = short?.[1];
   if (shortDigits) {
-    const r = Number.parseInt(shortDigits[0] ?? "f", 16) * 17;
-    const g = Number.parseInt(shortDigits[1] ?? "f", 16) * 17;
-    const b = Number.parseInt(shortDigits[2] ?? "f", 16) * 17;
-    return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
+    return [
+      Number.parseInt(shortDigits[0] ?? "f", 16) * 17,
+      Number.parseInt(shortDigits[1] ?? "f", 16) * 17,
+      Number.parseInt(shortDigits[2] ?? "f", 16) * 17,
+    ];
   }
-  return `rgba(255, 255, 255, ${safeAlpha})`;
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(value);
+  if (rgb) {
+    const parts = (rgb[1] ?? "").split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
+      const byte = (channel: number): number => Math.round(Math.min(255, Math.max(0, channel)));
+      return [byte(parts[0] ?? 0), byte(parts[1] ?? 0), byte(parts[2] ?? 0)];
+    }
+  }
+  const srgb = /^color\(\s*srgb\s+([^)]+)\)$/i.exec(value);
+  if (srgb) {
+    const parts = (srgb[1] ?? "").split(/[\s/]+/).filter(Boolean).map(Number);
+    if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
+      return [
+        fxChannel(parts[0] ?? 0, 255),
+        fxChannel(parts[1] ?? 0, 255),
+        fxChannel(parts[2] ?? 0, 255),
+      ];
+    }
+  }
+  return null;
+}
+
+/** Turn a colour token into a canvas rgba() value. */
+export function toRgba(colour: string, alpha: number): string {
+  const safeAlpha = Math.min(1, Math.max(0, alpha));
+  const parsed = parseFxColour(colour.trim());
+  if (parsed === null) {
+    return `rgba(255, 255, 255, ${safeAlpha})`;
+  }
+  return `rgba(${parsed[0]}, ${parsed[1]}, ${parsed[2]}, ${safeAlpha})`;
 }

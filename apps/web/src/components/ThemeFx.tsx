@@ -361,8 +361,8 @@ export function ThemeFx() {
             pointer.x + radius,
             pointer.y,
           );
-          gradient.addColorStop(0, fx);
-          gradient.addColorStop(1, colorsRef.current.violet);
+          gradient.addColorStop(0, toRgba(fx, 1));
+          gradient.addColorStop(1, toRgba(colorsRef.current.violet, 1));
           ctx.strokeStyle = gradient;
           ctx.lineWidth = cursorSpec.lineWidth;
           ctx.beginPath();

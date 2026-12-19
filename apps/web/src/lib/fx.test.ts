@@ -108,4 +108,11 @@ describe("BR-02 the effect math stays in range", () => {
     expect(toRgba("#fff", 0.35)).toBe("rgba(255, 255, 255, 0.35)");
     expect(toRgba("#7cf5c4", 0.5)).toBe("rgba(124, 245, 196, 0.5)");
   });
+
+  it("BR-02 a custom accent in rgb() or color(srgb) becomes a valid rgba value", () => {
+    expect(toRgba("rgb(255, 0, 128)", 0.4)).toBe("rgba(255, 0, 128, 0.4)");
+    expect(toRgba("rgb(255 0 128 / 0.2)", 0.4)).toBe("rgba(255, 0, 128, 0.4)");
+    expect(toRgba("color(srgb 0.82 0.723529 0.247608 / 0.5)", 0.5)).toBe("rgba(209, 184, 63, 0.5)");
+    expect(toRgba("not-a-colour", 0.5)).toBe("rgba(255, 255, 255, 0.5)");
+  });
 });
