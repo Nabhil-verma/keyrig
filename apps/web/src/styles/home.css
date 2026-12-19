@@ -13,14 +13,14 @@
   inset: 0;
   z-index: 30;
   pointer-events: none;
-  opacity: 0.045;
+  opacity: var(--grain-opacity, 0.045);
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 180px 180px;
 }
 
 [data-theme="light"] .hp-grain {
-  opacity: 0.07;
+  opacity: calc(var(--grain-opacity, 0.045) * 1.5556);
   mix-blend-mode: multiply;
 }
 
@@ -541,7 +541,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(14px);
-  box-shadow: 0 24px 50px -28px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-float);
 }
 
 @media (max-width: 640px) {
@@ -791,13 +791,9 @@
   border-radius: 20px;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(12px);
-  box-shadow: 0 40px 80px -52px rgba(0, 0, 0, 0.9), inset 0 1px 0 var(--line-soft);
+  box-shadow: var(--shadow-card);
   transform-style: preserve-3d;
   will-change: transform, opacity;
-}
-
-[data-theme="light"] .hp-card {
-  box-shadow: 0 34px 70px -46px rgba(14, 17, 22, 0.34), inset 0 1px 0 var(--line-soft);
 }
 
 .hp-card-head {

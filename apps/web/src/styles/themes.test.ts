@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PALETTES } from "../lib/palettes";
 
 const css = readFileSync(new URL("./themes.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const homeCss = readFileSync(new URL("./home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 type Tokens = Record<string, string>;
 
@@ -344,5 +345,20 @@ describe("UX-06 themes.css text and control contrast meet the limits", () => {
     expect(css).toMatch(
       /::view-transition-old\(root\),\s*::view-transition-new\(root\)\s*\{[^}]*mix-blend-mode:\s*normal/,
     );
+  });
+});
+
+describe("BR-01 the home page reads the theme grain and shadow tokens", () => {
+  it("BR-01 the home grain follows the theme grain opacity", () => {
+    expect(homeCss).toMatch(/\.hp-grain\s*\{[^}]*opacity:\s*var\(--grain-opacity, 0\.045\)/);
+    expect(homeCss).toMatch(
+      /\[data-theme="light"\] \.hp-grain\s*\{[^}]*opacity:\s*calc\(var\(--grain-opacity, 0\.045\) \* 1\.5556\)/,
+    );
+  });
+
+  it("BR-01 the home shadows use the theme shadow tokens", () => {
+    expect(homeCss).toMatch(/\.hp-scroll-actions\s*\{[^}]*box-shadow:\s*var\(--shadow-float\)/);
+    expect(homeCss).toMatch(/\.hp-card\s*\{[^}]*box-shadow:\s*var\(--shadow-card\)/);
+    expect(homeCss).not.toMatch(/\[data-theme="light"\] \.hp-card/);
   });
 });
