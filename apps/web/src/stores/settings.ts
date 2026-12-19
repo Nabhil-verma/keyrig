@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { normalizeBudgetLimit } from "@keyrig/core";
 import { readStoredDocument, writeStoredDocument } from "@keyrig/shared";
-import { PALETTE_KEY, THEME_KEY, type Theme } from "../lib/theme";
+import { MODE_KEY, PALETTE_KEY, THEME_KEY, type Theme } from "../lib/theme";
 import {
   DEFAULT_PALETTE,
   isDarkOnlyPalette,
@@ -167,7 +167,14 @@ function readSettings(): AppSettings {
   );
   let fallbackTheme: Theme = "dark";
   try {
-    fallbackTheme = storage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    const mode = storage.getItem(MODE_KEY);
+    if (mode === "system") {
+      fallbackTheme = preferredTheme();
+    } else if (mode === "light" || mode === "dark") {
+      fallbackTheme = mode;
+    } else {
+      fallbackTheme = storage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    }
   } catch {
     fallbackTheme = "dark";
   }
@@ -309,7 +316,8 @@ function bindStorage(): void {
       event.key !== null &&
       event.key !== SETTINGS_STORAGE_KEY &&
       event.key !== THEME_KEY &&
-      event.key !== PALETTE_KEY
+      event.key !== PALETTE_KEY &&
+      event.key !== MODE_KEY
     ) {
       return;
     }
@@ -337,6 +345,7 @@ export function applySettings(settings: AppSettings): void {
   try {
     storage.setItem(THEME_KEY, theme);
     storage.setItem(PALETTE_KEY, settings.palette);
+    storage.setItem(MODE_KEY, settings.theme);
   } catch {
     // The theme still applies to this page.
   }

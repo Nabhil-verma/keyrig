@@ -15,7 +15,18 @@
   }
   var theme = "dark";
   try {
-    theme = window.localStorage.getItem("keyrig.theme") === "light" ? "light" : "dark";
+    var storedMode = window.localStorage.getItem("keyrig.mode");
+    if (storedMode === "system") {
+      theme =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-color-scheme: light)").matches
+          ? "light"
+          : "dark";
+    } else if (storedMode === "light" || storedMode === "dark") {
+      theme = storedMode;
+    } else {
+      theme = window.localStorage.getItem("keyrig.theme") === "light" ? "light" : "dark";
+    }
   } catch {
     theme = "dark";
   }

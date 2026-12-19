@@ -193,7 +193,7 @@ For a manual check with a real deploy:
 1. Run `npm run build`.
 2. Run `npm run preview --workspace @keyrig/web`.
 3. Open `http://127.0.0.1:5199/app` once and sign in.
-4. In the browser developer tools, open Application, Cache Storage. The cache `keyrig-shell-v2` holds
+4. In the browser developer tools, open Application, Cache Storage. The cache `keyrig-shell-v3` holds
    `/`, `/index.html`, `/theme-init.js` and `/manifest.webmanifest` only. It holds no `/api/` response.
 5. Set the network to Offline and reload. The app shell renders.
 6. Deploy a new build and reload twice. The cache name changes and the old cache is gone.
