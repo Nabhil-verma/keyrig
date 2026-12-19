@@ -2246,3 +2246,44 @@
     gap: var(--space-4);
   }
 }
+
+/* ==========================================================================
+   Compact density: tighter spacing for the workspace shell (UX-06).
+   ========================================================================== */
+[data-density="compact"] .ws-main {
+  padding: var(--space-4);
+}
+
+[data-density="compact"] .ws-head {
+  margin-bottom: var(--space-3);
+}
+
+[data-density="compact"] .ws-rail {
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+}
+
+[data-density="compact"] .ws-nav-item {
+  padding: 6px 8px;
+}
+
+[data-density="compact"] .ws-thread {
+  padding: 6px 28px 6px 8px;
+}
+
+[data-density="compact"] .ws-stream {
+  padding: 12px 14px 6px;
+  gap: 10px;
+}
+
+[data-density="compact"] .ws-composer {
+  padding: 8px 12px 10px;
+}
+
+[data-density="compact"] .app-settings-grid {
+  gap: var(--space-4);
+}
+
+[data-density="compact"] .app-settings {
+  padding-bottom: var(--space-10);
+}

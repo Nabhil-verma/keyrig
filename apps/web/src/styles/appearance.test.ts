@@ -47,3 +47,15 @@ describe("UX-06 the Font size setting scales every text rule", () => {
     expect(failures).toEqual([]);
   });
 });
+
+describe("UX-06 the Density setting compacts the workspace", () => {
+  it("UX-06 Compact tightens the workspace shell and settings", () => {
+    const workspace = CSS["workspace.css"];
+    expect(workspace).toMatch(/\[data-density="compact"\] \.ws-main\s*\{[^}]*padding:\s*var\(--space-4\)/);
+    expect(workspace).toMatch(/\[data-density="compact"\] \.ws-head\s*\{[^}]*margin-bottom:\s*var\(--space-3\)/);
+    expect(workspace).toMatch(/\[data-density="compact"\] \.ws-rail\s*\{[^}]*gap:\s*var\(--space-2\)/);
+    expect(workspace).toMatch(/\[data-density="compact"\] \.ws-stream\s*\{[^}]*padding:\s*12px 14px 6px/);
+    expect(workspace).toMatch(/\[data-density="compact"\] \.ws-composer\s*\{[^}]*padding:\s*8px 12px 10px/);
+    expect(CSS["styles.css"]).toMatch(/\[data-density="compact"\] \.settings-panel\s*\{[^}]*padding:\s*14px/);
+  });
+});

@@ -166,6 +166,51 @@ test("UX-06 rapid Mode clicks keep the last choice", async ({ page }) => {
   );
 });
 
+test("UX-06 Font size and Density change the workspace layout", async ({ page }) => {
+  await openAppearance(page);
+  const heading = page.locator(".settings-panel-head h2").first();
+  const headingSize = () =>
+    heading.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+
+  expect(await headingSize()).toBe(20);
+  const font = page.getByRole("group", { name: "Font size" });
+  await font.getByRole("button", { name: "Large", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-font-size", "large");
+  await expect.poll(headingSize).toBe(22);
+  expect(
+    await page
+      .locator("body")
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize)),
+  ).toBeCloseTo(16.5, 2);
+  await font.getByRole("button", { name: "Small", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-font-size", "small");
+  await expect.poll(headingSize).toBeCloseTo(18.67, 1);
+  await font.getByRole("button", { name: "Medium", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-font-size", "medium");
+  await expect.poll(headingSize).toBe(20);
+
+  const density = page.getByRole("group", { name: "Density" });
+  const panel = page.locator(".settings-panel").first();
+  await expect(panel).toHaveCSS("padding-top", "24px");
+  await density.getByRole("button", { name: "Compact", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+  await expect(panel).toHaveCSS("padding-top", "14px");
+
+  const nav = (name: string) =>
+    page.getByRole("complementary").getByRole("link", { name, exact: true });
+  await nav("Chat").click();
+  await expect(page.locator(".ws-main")).toHaveCSS("padding-top", "16px");
+
+  await nav("Settings").click();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  const densityAgain = page.getByRole("group", { name: "Density" });
+  await expect(densityAgain).toBeVisible();
+  await densityAgain.getByRole("button", { name: "Comfortable", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-density", "comfortable");
+  await nav("Chat").click();
+  await expect(page.locator(".ws-main")).toHaveCSS("padding-top", "24px");
+});
+
 test("AR-03 Legacy shows effects off and restores them on another theme", async ({ page }) => {
   await openAppearance(page);
   const cursor = page.getByRole("button", { name: "Cursor effect" });
