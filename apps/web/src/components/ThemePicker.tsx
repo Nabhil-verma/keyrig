@@ -24,7 +24,8 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
   }, [value]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const next = paletteForKey(current, event.key);
+    const active = pending.current ?? value;
+    const next = paletteForKey(active, event.key);
     if (next === null) {
       return;
     }
@@ -36,7 +37,7 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
       rect !== undefined
         ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
         : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    if (next !== current) {
+    if (next !== active) {
       pending.current = next === value ? null : next;
       onChange(next, origin);
     }
@@ -63,7 +64,8 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
               tabIndex={selected ? 0 : -1}
               className="theme-card"
               onClick={(event) => {
-                if (!selected) {
+                const active = pending.current ?? value;
+                if (palette.id !== active) {
                   pending.current = palette.id === value ? null : palette.id;
                   onChange(palette.id, themeOriginFromEvent(event));
                 }
