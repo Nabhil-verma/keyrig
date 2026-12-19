@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, hasAccentContrast } from "./contrast";
+import { contrastRatio, hasAccentContrast, onAccentColour, shadeHex } from "./contrast";
 
 describe("UX-06 a custom accent must reach 3:1 on the surface", () => {
   it("UX-06 measures black on white as 21:1", () => {
@@ -22,5 +22,17 @@ describe("UX-06 a custom accent must reach 3:1 on the surface", () => {
     expect(hasAccentContrast("#f5b83d", "#0c0c0f")).toBe(true);
     expect(hasAccentContrast("#000000", "#ffffff")).toBe(true);
     expect(hasAccentContrast("#3dd6c6", "#131820")).toBe(true);
+  });
+
+  it("UX-06 a custom accent sets its own text colour", () => {
+    expect(onAccentColour("#ffe14d")).toBe("#050506");
+    expect(contrastRatio(onAccentColour("#ffe14d"), "#ffe14d")).toBeGreaterThanOrEqual(4.5);
+    expect(onAccentColour("#0a2a6b")).toBe("#FFFFFF");
+    expect(contrastRatio(onAccentColour("#0a2a6b"), "#0a2a6b")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("UX-06 a custom accent strong colour is a hex value", () => {
+    expect(shadeHex("#ffe14d", 0.82)).toBe("#d1b93f");
+    expect(shadeHex("#ffffff", 0.5)).toBe("#808080");
   });
 });

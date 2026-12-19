@@ -12,7 +12,7 @@ import {
 } from "../lib/palettes";
 import { browserStorage } from "../lib/browserStorage";
 import { normalizeAutoLockMinutes } from "../lib/autoLock";
-import { hasAccentContrast } from "../lib/contrast";
+import { hasAccentContrast, onAccentColour, shadeHex } from "../lib/contrast";
 
 /**
  * The settings of this device. They are not per account: the theme, the
@@ -235,7 +235,17 @@ export function resolveTheme(palette: PaletteId, choice: ThemeChoice, system: Th
 
 function applyAccent(accent: string | null, contrast: ContrastChoice): void {
   const root = document.documentElement;
-  const names = ["--amber", "--amber-strong", "--amber-soft", "--amber-line", "--amber-text"];
+  const names = [
+    "--amber",
+    "--amber-strong",
+    "--amber-soft",
+    "--amber-line",
+    "--amber-text",
+    "--on-accent",
+    "--fx-color",
+    "--state-line-amber",
+    "--mark-amber",
+  ];
   if (accent === null) {
     for (const name of names) {
       root.style.removeProperty(name);
@@ -244,11 +254,16 @@ function applyAccent(accent: string | null, contrast: ContrastChoice): void {
   }
   const line = contrast === "high" ? 64 : 34;
   const soft = contrast === "high" ? 18 : 12;
+  const lineColour = `color-mix(in srgb, ${accent} ${line}%, transparent)`;
   root.style.setProperty("--amber", accent);
-  root.style.setProperty("--amber-strong", `color-mix(in srgb, ${accent} 82%, #000)`);
+  root.style.setProperty("--amber-strong", shadeHex(accent, 0.82));
   root.style.setProperty("--amber-soft", `color-mix(in srgb, ${accent} ${soft}%, transparent)`);
-  root.style.setProperty("--amber-line", `color-mix(in srgb, ${accent} ${line}%, transparent)`);
+  root.style.setProperty("--amber-line", lineColour);
   root.style.setProperty("--amber-text", accent);
+  root.style.setProperty("--on-accent", onAccentColour(accent));
+  root.style.setProperty("--fx-color", accent);
+  root.style.setProperty("--state-line-amber", lineColour);
+  root.style.setProperty("--mark-amber", accent);
 }
 
 /** Mark a custom accent that cannot reach 3:1 on the current surface (UX-06). */

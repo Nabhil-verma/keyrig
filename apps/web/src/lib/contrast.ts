@@ -42,3 +42,23 @@ export function hasAccentContrast(accent: string, surface: string, minimum = 3):
   const ratio = contrastRatio(accent, surface);
   return ratio !== null && ratio >= minimum;
 }
+
+/** Pick the dark or light text colour with more contrast on a solid accent. */
+export function onAccentColour(accent: string): string {
+  const darkInk = "#050506";
+  const lightInk = "#FFFFFF";
+  const darkRatio = contrastRatio(darkInk, accent) ?? 0;
+  const lightRatio = contrastRatio(lightInk, accent) ?? 0;
+  return darkRatio >= lightRatio ? darkInk : lightInk;
+}
+
+/** Mix a six digit hex colour with black. The factor is the share of the colour. */
+export function shadeHex(colour: string, factor = 0.82): string {
+  const rgb = parseHexColour(colour);
+  if (!rgb) {
+    return colour;
+  }
+  const share = Math.min(1, Math.max(0, factor));
+  const byte = (value: number): string => Math.round(value * share).toString(16).padStart(2, "0");
+  return `#${byte(rgb.r)}${byte(rgb.g)}${byte(rgb.b)}`;
+}
