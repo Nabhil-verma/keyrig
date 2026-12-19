@@ -194,14 +194,20 @@ export function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Merge a change. Selecting Legacy sets both effects to off in the same write. */
+/** Merge a change. The effect settings survive a visit to Legacy. */
 export function mergeSettings(current: AppSettings, patch: Partial<AppSettings>): AppSettings {
-  const next = { ...current, ...patch };
-  if (patch.palette === "legacy") {
-    next.cursorFx = "off";
-    next.clickFx = "off";
+  return normalizeSettings({ ...current, ...patch }, current.theme === "light" ? "light" : "dark");
+}
+
+/** Legacy has no effects. Other themes show the stored effect setting. */
+export function isEffectOn(
+  settings: { palette: PaletteId; cursorFx: Toggle; clickFx: Toggle },
+  effect: "cursor" | "click",
+): boolean {
+  if (settings.palette === "legacy") {
+    return false;
   }
-  return normalizeSettings(next, current.theme === "light" ? "light" : "dark");
+  return effect === "cursor" ? settings.cursorFx === "on" : settings.clickFx === "on";
 }
 
 /** Merge a change, keep it, apply it and tell every listener. */

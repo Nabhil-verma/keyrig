@@ -1,4 +1,4 @@
-import { useReducedMotionPreference, useSettings, writeSettings } from "../../stores/settings";
+import { isEffectOn, useReducedMotionPreference, useSettings, writeSettings } from "../../stores/settings";
 import { Icon } from "../../components/ui/Icon";
 import { ThemePicker } from "../../components/ThemePicker";
 import { hasAccentContrast } from "../../lib/contrast";
@@ -59,6 +59,9 @@ export function AppearanceSection() {
   const settings = useSettings();
   const reducedMotion = useReducedMotionPreference();
   const darkOnly = isDarkOnlyPalette(settings.palette);
+  const legacy = settings.palette === "legacy";
+  const cursorOn = isEffectOn(settings, "cursor");
+  const clickOn = isEffectOn(settings, "click");
   const themeKeyColour = readColourToken("--amber") || "#000000";
   const colourValue = settings.accent ?? themeKeyColour;
   const surface = readColourToken("--surface");
@@ -111,11 +114,12 @@ export function AppearanceSection() {
           type="button"
           className="settings-switch"
           aria-label="Cursor effect"
-          aria-pressed={settings.cursorFx === "on"}
+          aria-pressed={cursorOn}
+          disabled={legacy}
           onClick={() => writeSettings({ cursorFx: settings.cursorFx === "on" ? "off" : "on" })}
         >
           <span className="settings-switch-dot" />
-          {settings.cursorFx === "on" ? "On" : "Off"}
+          {cursorOn ? "On" : "Off"}
         </button>
       </div>
 
@@ -128,18 +132,22 @@ export function AppearanceSection() {
           type="button"
           className="settings-switch"
           aria-label="Click effect"
-          aria-pressed={settings.clickFx === "on"}
+          aria-pressed={clickOn}
+          disabled={legacy}
           onClick={() => writeSettings({ clickFx: settings.clickFx === "on" ? "off" : "on" })}
         >
           <span className="settings-switch-dot" />
-          {settings.clickFx === "on" ? "On" : "Off"}
+          {clickOn ? "On" : "Off"}
         </button>
       </div>
 
-      {settings.palette === "legacy" || reducedMotion ? (
+      {legacy || reducedMotion ? (
         <div className="hint-group">
-          {settings.palette === "legacy" ? (
-            <p className="hint">Legacy sets the effects to off. You can turn them on.</p>
+          {legacy ? (
+            <>
+              <p className="hint">Legacy sets the effects to off. You can turn them on.</p>
+              <p className="hint">Choose another theme to use them.</p>
+            </>
           ) : null}
           {reducedMotion ? <p className="hint">Reduced motion stops all effects.</p> : null}
         </div>

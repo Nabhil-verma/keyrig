@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, mergeSettings, normalizeSettings, resolveTheme } from "./settings";
+import { DEFAULT_SETTINGS, isEffectOn, mergeSettings, normalizeSettings, resolveTheme } from "./settings";
 
 describe("the settings keep only known values", () => {
   it("returns the defaults for an empty record", () => {
@@ -135,23 +135,35 @@ describe("AR-03 the palette and effect fields keep safe values", () => {
     });
   });
 
-  it("AR-03 selecting Legacy sets both effects to off", () => {
+  it("AR-03 selecting Legacy keeps the effect settings", () => {
     const before = { ...DEFAULT_SETTINGS, palette: "aurum" as const, cursorFx: "on" as const, clickFx: "on" as const };
     const legacy = mergeSettings(before, { palette: "legacy" });
     expect(legacy.palette).toBe("legacy");
-    expect(legacy.cursorFx).toBe("off");
-    expect(legacy.clickFx).toBe("off");
+    expect(legacy.cursorFx).toBe("on");
+    expect(legacy.clickFx).toBe("on");
   });
 
-  it("AR-03 leaving Legacy keeps the effect values", () => {
+  it("AR-03 leaving Legacy restores the stored effect settings", () => {
     const legacy = mergeSettings(DEFAULT_SETTINGS, { palette: "legacy" });
     const left = mergeSettings(legacy, { palette: "tide" });
     expect(left.palette).toBe("tide");
-    expect(left.cursorFx).toBe("off");
-    expect(left.clickFx).toBe("off");
-    const tuned = mergeSettings({ ...legacy, cursorFx: "on", clickFx: "on" }, { palette: "obsidian" });
-    expect(tuned.cursorFx).toBe("on");
-    expect(tuned.clickFx).toBe("on");
+    expect(left.cursorFx).toBe("on");
+    expect(left.clickFx).toBe("on");
+    const off = mergeSettings({ ...DEFAULT_SETTINGS, cursorFx: "off", clickFx: "off" }, { palette: "legacy" });
+    const stillOff = mergeSettings(off, { palette: "obsidian" });
+    expect(stillOff.cursorFx).toBe("off");
+    expect(stillOff.clickFx).toBe("off");
+  });
+
+  it("AR-03 Legacy shows the effects as off and keeps the stored value for other themes", () => {
+    const on = { ...DEFAULT_SETTINGS, palette: "aurum" as const, cursorFx: "on" as const, clickFx: "on" as const };
+    expect(isEffectOn(on, "cursor")).toBe(true);
+    expect(isEffectOn(on, "click")).toBe(true);
+    expect(isEffectOn({ ...on, palette: "legacy" }, "cursor")).toBe(false);
+    expect(isEffectOn({ ...on, palette: "legacy" }, "click")).toBe(false);
+    const off = { ...on, cursorFx: "off" as const, clickFx: "off" as const };
+    expect(isEffectOn(off, "cursor")).toBe(false);
+    expect(isEffectOn({ ...off, palette: "legacy" }, "click")).toBe(false);
   });
 
   it("AR-03 reset returns the palette and the effects to the defaults", () => {

@@ -2759,6 +2759,11 @@ body::after {
     scale 120ms var(--ease-ui);
 }
 
+.settings-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .settings-switch-dot {
   width: 7px;
   height: 7px;
