@@ -24,7 +24,7 @@ export const FALLBACK_SCENE_COLOURS: SceneColours = {
 /** Turn a CSS color(srgb) value into rgb() for three.js. */
 export function normaliseColour(value: string): string {
   const trimmed = value.trim();
-  const match = /^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/i.exec(trimmed);
+  const match = /^color\(\s*srgb\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/i.exec(trimmed);
   if (!match) {
     return trimmed;
   }
