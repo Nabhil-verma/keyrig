@@ -73,9 +73,6 @@ export function AppearanceSection() {
   };
 
   const choosePalette = (palette: PaletteId, origin?: ThemeOrigin): void => {
-    if (palette === settings.palette) {
-      return;
-    }
     reveal(() => writeSettings({ palette }), origin);
   };
 

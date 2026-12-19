@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { PALETTES, paletteForKey, type PaletteId } from "../lib/palettes";
 import { themeOriginFromEvent, type ThemeOrigin } from "../lib/themeTransition";
 import { Icon } from "./ui/Icon";
@@ -12,9 +12,19 @@ interface ThemePickerProps {
 /** The nine theme cards. Tab enters the group and arrow keys move the selection (UX-06). */
 export function ThemePicker({ value, onChange }: ThemePickerProps) {
   const cards = useRef<Array<HTMLButtonElement | null>>([]);
+  // A theme change runs behind a view transition, so the prop lags a fast key
+  // sequence. Read and update the pending choice first (UX-06).
+  const pending = useRef<PaletteId | null>(null);
+  const current = pending.current ?? value;
+
+  useEffect(() => {
+    if (pending.current === value) {
+      pending.current = null;
+    }
+  }, [value]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const next = paletteForKey(value, event.key);
+    const next = paletteForKey(current, event.key);
     if (next === null) {
       return;
     }
@@ -26,7 +36,8 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
       rect !== undefined
         ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
         : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    if (next !== value) {
+    if (next !== current) {
+      pending.current = next === value ? null : next;
       onChange(next, origin);
     }
     nextCard?.focus();
@@ -39,7 +50,7 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
       </span>
       <div className="theme-grid" role="radiogroup" aria-labelledby="theme-picker-label" onKeyDown={onKeyDown}>
         {PALETTES.map((palette, index) => {
-          const selected = palette.id === value;
+          const selected = palette.id === current;
           return (
             <button
               key={palette.id}
@@ -53,6 +64,7 @@ export function ThemePicker({ value, onChange }: ThemePickerProps) {
               className="theme-card"
               onClick={(event) => {
                 if (!selected) {
+                  pending.current = palette.id === value ? null : palette.id;
                   onChange(palette.id, themeOriginFromEvent(event));
                 }
               }}
