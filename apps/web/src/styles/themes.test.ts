@@ -362,6 +362,12 @@ describe("BR-01 the home page reads the theme grain and shadow tokens", () => {
     expect(homeCss).not.toMatch(/\[data-theme="light"\] \.hp-card/);
   });
 
+  it("BR-01 the Legacy kicker uses the soft text colour to stay readable", () => {
+    expect(homeCss).toMatch(
+      /:root\[data-palette="legacy"\] \.hp-kicker\s*\{[^}]*color:\s*var\(--text-soft\)/,
+    );
+  });
+
   it("BR-01 the tiny home plate labels use the soft text colour in new themes", () => {
     expect(homeCss).toMatch(
       /:root\[data-palette\]:not\(\[data-palette="legacy"\]\) \.hp-object-head-state,\s*:root\[data-palette\]:not\(\[data-palette="legacy"\]\) \.hp-prov-label\s*\{[^}]*color:\s*var\(--text-soft\)/,

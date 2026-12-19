@@ -135,6 +135,11 @@
   box-shadow: 0 0 0 4px var(--amber-soft);
 }
 
+/* BR-01 Legacy keeps its palette. The kicker uses the soft text tone to stay above 4.5:1. */
+:root[data-palette="legacy"] .hp-kicker {
+  color: var(--text-soft);
+}
+
 .hp-kicker-rule {
   width: 26px;
   height: 1px;
