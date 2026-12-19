@@ -44,7 +44,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   cursor: pointer;
 }
 
@@ -106,7 +106,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   outline: none;
 }
 
@@ -150,7 +150,7 @@
 }
 
 .ws-thread-title {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -158,7 +158,7 @@
 }
 
 .ws-thread-preview {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -166,7 +166,7 @@
 }
 
 .ws-thread-meta {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -209,7 +209,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -233,7 +233,7 @@
 .ws-rail-foot {
   display: grid;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -264,7 +264,7 @@
   background: transparent;
   color: var(--text-soft);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   text-decoration: none;
   cursor: pointer;
 }
@@ -304,7 +304,7 @@
 
 .ws-head-title h1 {
   margin: 1px 0 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -336,12 +336,12 @@
 }
 
 .ws-route-model {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 600;
 }
 
 .ws-route-provider {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -388,7 +388,7 @@
   border-bottom: 1px solid var(--line);
   background: var(--warn-soft);
   color: var(--warn-text);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
 }
 
 .ws-chat {
@@ -417,14 +417,14 @@
 
 .ws-empty h2 {
   margin: 0;
-  font-size: 28px;
+  font-size: calc(28px * var(--font-scale));
   letter-spacing: -0.02em;
 }
 
 .ws-empty p {
   margin: 0;
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -448,14 +448,14 @@
   border-radius: 13px 13px 4px 13px;
   background: var(--surface-2);
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   white-space: pre-wrap;
 }
 
 .ws-user-note {
   display: block;
   margin-top: 4px;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   color: var(--muted);
   text-align: right;
 }
@@ -540,7 +540,7 @@
   border-radius: 9px;
   background: var(--warn-soft);
   color: var(--warn-text);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
 }
 
 /* The one fix action of a blocked save sits at the end of the message. */
@@ -583,12 +583,12 @@
 }
 
 .ws-menu-label {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--cyan-text);
 }
 
 .ws-menu-detail {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -608,7 +608,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   resize: none;
   outline: none;
 }
@@ -621,7 +621,7 @@
 }
 
 .ws-meter {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -634,7 +634,7 @@
 }
 
 .ws-hint {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -661,7 +661,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   cursor: pointer;
 }
 
@@ -684,7 +684,7 @@
 
 .ws-outbound-lead {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--text-soft);
 }
 
@@ -695,7 +695,7 @@
 }
 
 .ws-facts dt {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -703,7 +703,7 @@
 
 .ws-facts dd {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--text-soft);
   overflow-wrap: anywhere;
 }
@@ -777,13 +777,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--text-soft);
 }
 
 .ws-steps-state {
   margin-left: auto;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -823,24 +823,24 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
 }
 
 .ws-step-state,
 .ws-step-time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
 }
 
 .ws-step-summary {
   margin: 2px 0 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   color: var(--text-soft);
 }
 
 .ws-step-path {
   margin: 2px 0 0;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -859,7 +859,7 @@
 
 .ws-approval-head h3 {
   margin: 2px 0 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 
 .ws-approval-head .chip {
@@ -878,14 +878,14 @@
 
 .ws-approval-summary {
   margin: 10px 0 6px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   color: var(--text);
 }
 
 .ws-approval-effects {
   margin: 0 0 10px;
   padding-left: 18px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--text-soft);
 }
@@ -894,7 +894,7 @@
   display: grid;
   gap: 6px;
   margin: 0 0 10px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
 }
 
 .ws-approval-facts dt {
@@ -972,7 +972,7 @@
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   cursor: pointer;
 }
 
@@ -982,14 +982,14 @@
 
 .ws-estimate {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
 }
 
 .ws-rail-note {
   margin: 0;
   padding: 2px 2px 0;
   color: var(--warn-text);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   line-height: 1.45;
 }
 
@@ -1015,7 +1015,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--text-soft);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1033,7 +1033,7 @@
 
 .ws-facts-title {
   margin: 14px 0 6px;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1072,7 +1072,7 @@
 
 .ws-day-label {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 8px;
+  font-size: calc(8px * var(--font-scale));
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1092,12 +1092,12 @@
   border: 1px solid var(--line-soft);
   border-radius: 8px;
   background: var(--surface-2);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   color: var(--muted);
 }
 
 .ws-request-model {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   font-weight: 600;
   color: var(--text-soft);
   overflow: hidden;
@@ -1110,7 +1110,7 @@
 }
 
 .ws-request-key {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
 }
 
 .scene-save {
@@ -1141,7 +1141,7 @@
 
 .dash-hero h1 {
   margin: 0;
-  font-size: clamp(32px, 4.2vw, 54px);
+  font-size: clamp(calc(32px * var(--font-scale)), 4.2vw, calc(54px * var(--font-scale)));
   line-height: 1.02;
   letter-spacing: -0.045em;
   font-weight: 820;
@@ -1151,7 +1151,7 @@
   margin: 0;
   max-width: 58ch;
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 
 .dash-grid {
@@ -1212,7 +1212,7 @@
 
 .dash-card-head h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 750;
   letter-spacing: 0.01em;
 }
@@ -1221,7 +1221,7 @@
   margin: 2px 0 0;
   max-width: 52ch;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.5;
 }
 
@@ -1284,7 +1284,7 @@
 }
 
 .dash-row-main strong {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1293,7 +1293,7 @@
 
 .dash-row-main em {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   font-style: normal;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1308,12 +1308,12 @@
   flex: none;
   color: var(--text-soft);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
 }
 
 .dash-row-meta small {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
 }
 
 .dash-quick {
@@ -1359,13 +1359,13 @@
 }
 
 .dash-quick-item strong {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 700;
 }
 
 .dash-quick-item em {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   font-style: normal;
   line-height: 1.4;
 }
@@ -1398,7 +1398,7 @@
   margin: 0;
   padding: 12px 2px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.55;
   max-width: 46ch;
 }
@@ -1411,7 +1411,7 @@
 
 .dash-cost-total {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: clamp(26px, 3vw, 34px);
+  font-size: clamp(calc(26px * var(--font-scale)), 3vw, calc(34px * var(--font-scale)));
   font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--amber-text);
@@ -1423,7 +1423,7 @@
 
 .dash-cost-note {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }
@@ -1461,7 +1461,7 @@
 .dash-bars small {
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
 }
 
 .dash-skeleton {
@@ -1497,7 +1497,7 @@
 .dash-error p {
   margin: 0;
   color: var(--text-soft);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.55;
 }
 
@@ -1557,7 +1557,7 @@
 }
 
 .dash-streak-number {
-  font-size: 46px;
+  font-size: calc(46px * var(--font-scale));
   line-height: 1;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -1566,7 +1566,7 @@
 }
 
 .dash-streak-unit {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
   color: var(--text-soft);
 }
@@ -1579,7 +1579,7 @@
   padding-top: 8px;
   border-top: 1px solid var(--line-soft);
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
 }
 
 /* ==========================================================================

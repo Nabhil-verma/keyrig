@@ -965,13 +965,13 @@
 }
 
 .theme-card-name {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
   color: var(--text);
 }
 
 .theme-card-note {
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   line-height: 1.4;
   color: var(--muted);
 }
@@ -1044,7 +1044,7 @@
   align-items: center;
   gap: 6px;
   margin: 6px 0 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   line-height: 1.5;
   color: var(--warn-text);
 }

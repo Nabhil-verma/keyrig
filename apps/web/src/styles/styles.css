@@ -31,14 +31,15 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-base: 15px;
-  --text-lg: 18px;
-  --text-xl: 24px;
-  --text-2xl: 32px;
-  --text-3xl: 48px;
+  --font-scale: 1;
+  --text-2xs: calc(11px * var(--font-scale));
+  --text-xs: calc(12px * var(--font-scale));
+  --text-sm: calc(13px * var(--font-scale));
+  --text-base: calc(15px * var(--font-scale));
+  --text-lg: calc(18px * var(--font-scale));
+  --text-xl: calc(24px * var(--font-scale));
+  --text-2xl: calc(32px * var(--font-scale));
+  --text-3xl: calc(48px * var(--font-scale));
   --leading-tight: 1.15;
   --leading-snug: 1.35;
   --leading-body: 1.55;
@@ -68,7 +69,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -136,7 +137,7 @@ body::before {
   align-items: center;
   gap: 6px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -160,7 +161,7 @@ body::before {
 }
 
 .small {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 
 .accent {
@@ -217,7 +218,7 @@ body::before {
 }
 
 .wordmark {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
   font-weight: 800;
   letter-spacing: -0.035em;
   color: var(--text);
@@ -225,7 +226,7 @@ body::before {
 
 .brand-pill {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -255,7 +256,7 @@ body::before {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 600;
   padding: 7px 13px;
   cursor: pointer;
@@ -314,7 +315,7 @@ body::before {
   border-radius: 8px;
   background: var(--surface-2);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -360,12 +361,12 @@ body::before {
 }
 
 .cost-tile .eyebrow {
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
 }
 
 .cost-value {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   color: var(--cyan-text);
   letter-spacing: -0.02em;
 }
@@ -442,7 +443,7 @@ body::before {
 }
 
 .workspace-title strong {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   font-weight: 650;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -473,7 +474,7 @@ body::before {
   background: var(--surface);
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.02em;
   padding: 3px 7px;
   white-space: nowrap;
@@ -526,14 +527,14 @@ body::before {
 
 .panel-title h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   font-weight: 650;
   letter-spacing: -0.015em;
 }
 
 .panel-title p {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted);
   line-height: 1.45;
 }
@@ -549,7 +550,7 @@ body::before {
   align-items: center;
   gap: 6px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   padding: 3px 8px;
@@ -594,7 +595,7 @@ body::before {
 .field label,
 .field-label {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -610,7 +611,7 @@ body::before {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   padding: 9px 11px;
   transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
 }
@@ -667,7 +668,7 @@ body::before {
   background: transparent;
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.04em;
   padding: 4px 5px;
   cursor: pointer;
@@ -679,7 +680,7 @@ body::before {
 
 .hint {
   margin: 6px 0 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -699,7 +700,7 @@ body::before {
 
 .hint--mono {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.02em;
 }
 
@@ -714,7 +715,7 @@ body::before {
   border-radius: 9px;
   padding: 9px 15px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 650;
   letter-spacing: -0.005em;
   cursor: pointer;
@@ -785,7 +786,7 @@ body::before {
 
 .btn--sm {
   padding: 5px 10px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   border-radius: 7px;
 }
 
@@ -806,7 +807,7 @@ body::before {
 /* --- Vault and keys ----------------------------------------------------- */
 .vault-copy {
   margin: 0 0 14px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--muted);
 }
@@ -868,7 +869,7 @@ body::before {
 }
 
 .key-name strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -877,7 +878,7 @@ body::before {
 
 .key-mask {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
   letter-spacing: 0.03em;
   flex: none;
@@ -886,7 +887,7 @@ body::before {
 .key-provider {
   margin-top: 2px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--cyan-text);
@@ -897,7 +898,7 @@ body::before {
   flex-wrap: wrap;
   gap: 4px 10px;
   margin-top: 7px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -924,7 +925,7 @@ body::before {
   padding: 14px;
   text-align: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   margin: 0;
 }
 
@@ -947,7 +948,7 @@ body::before {
 
 .add-key-head h3 {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 650;
 }
 
@@ -978,14 +979,14 @@ body::before {
 
 .fact span {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale));
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
 .fact strong {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   font-weight: 550;
   color: var(--text-soft);
   white-space: nowrap;
@@ -994,7 +995,7 @@ body::before {
 }
 
 .fact strong.mono {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
 }
 
 .ability-row {
@@ -1010,7 +1011,7 @@ body::before {
   gap: 8px;
   margin-top: 12px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -1021,7 +1022,7 @@ body::before {
   border-radius: 0 7px 7px 0;
   padding: 8px 10px;
   margin-top: 10px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--text-soft);
 }
@@ -1069,14 +1070,14 @@ body::before {
 
 .privacy strong {
   display: block;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 650;
   margin-bottom: 2px;
 }
 
 .privacy p {
   margin: 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -1143,7 +1144,7 @@ body::before {
   border-radius: 999px;
   padding: 4px 10px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   margin-bottom: 14px;
@@ -1151,7 +1152,7 @@ body::before {
 
 .hero h1 {
   margin: 0 0 9px;
-  font-size: clamp(26px, 3.2vw, 36px);
+  font-size: clamp(calc(26px * var(--font-scale)), 3.2vw, calc(36px * var(--font-scale)));
   line-height: 1.06;
   letter-spacing: -0.04em;
   font-weight: 800;
@@ -1164,7 +1165,7 @@ body::before {
 .hero p {
   margin: 0;
   max-width: 56ch;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -1202,13 +1203,13 @@ body::before {
 
 .feature h3 {
   margin: 0 0 3px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 650;
 }
 
 .feature p {
   margin: 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -1230,13 +1231,13 @@ body::before {
   border-radius: 8px;
   padding: 7px 10px;
   background: var(--surface);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--text-soft);
 }
 
 .step-num {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   color: var(--amber-text);
   letter-spacing: 0.04em;
 }
@@ -1259,7 +1260,7 @@ body::before {
   border: 1px solid var(--amber-line);
   border-radius: 14px 14px 4px 14px;
   padding: 11px 14px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1285,7 +1286,7 @@ body::before {
 
 .msg-model {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--cyan-text);
@@ -1293,7 +1294,7 @@ body::before {
 
 .msg-role {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1302,7 +1303,7 @@ body::before {
 }
 
 .msg-body {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1399,7 +1400,7 @@ body::before {
   color: var(--text-soft);
   border-radius: 9px;
   padding: 7px 10px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   margin-bottom: 8px;
 }
 
@@ -1427,7 +1428,7 @@ body::before {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.6;
   padding: 12px 13px 4px;
   resize: none;
@@ -1447,7 +1448,7 @@ body::before {
 
 .composer-hint {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -1491,7 +1492,7 @@ body::before {
 
 .error-category {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--error-text);
@@ -1499,7 +1500,7 @@ body::before {
 
 .error-code {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   color: var(--muted);
   border-left: 1px solid var(--error-line);
   padding-left: 8px;
@@ -1507,7 +1508,7 @@ body::before {
 
 .error-main p {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--text-soft);
 }
@@ -1537,7 +1538,7 @@ body::before {
 .arena-intro {
   margin: 0;
   max-width: 64ch;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -1568,7 +1569,7 @@ body::before {
 
 .model-grid .model-option {
   font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   letter-spacing: normal;
   text-transform: none;
   color: var(--text-soft);
@@ -1601,7 +1602,7 @@ body::before {
 }
 
 .model-option-name {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 550;
   white-space: nowrap;
   overflow: hidden;
@@ -1612,7 +1613,7 @@ body::before {
   margin-left: auto;
   flex: none;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -1626,7 +1627,7 @@ body::before {
 }
 
 .arena-run-note {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -1657,7 +1658,7 @@ body::before {
 }
 
 .arena-result-head strong {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -1666,14 +1667,14 @@ body::before {
 
 .arena-time {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   color: var(--muted);
   flex: none;
 }
 
 .arena-text {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1712,7 +1713,7 @@ body::before {
 
 .auth-intro h1 {
   margin: 14px 0 10px;
-  font-size: clamp(30px, 3.6vw, 44px);
+  font-size: clamp(calc(30px * var(--font-scale)), 3.6vw, calc(44px * var(--font-scale)));
   line-height: 1.04;
   letter-spacing: -0.04em;
   font-weight: 800;
@@ -1725,7 +1726,7 @@ body::before {
 .auth-intro p {
   margin: 0;
   max-width: 52ch;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   line-height: 1.65;
   color: var(--muted);
 }
@@ -1755,7 +1756,7 @@ body::before {
 .vault-scene-head strong {
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 650;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -1792,7 +1793,7 @@ body::before {
 .vault-scene figcaption {
   margin: 0;
   padding: 0 12px 10px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   line-height: 1.45;
   color: var(--muted);
 }
@@ -1834,7 +1835,7 @@ body::before {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
   padding: 8px 10px;
   cursor: pointer;
@@ -1856,14 +1857,14 @@ body::before {
 
 .auth-head h2 {
   margin: 6px 0 4px;
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.02em;
 }
 
 .auth-head p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--muted);
 }
@@ -1872,7 +1873,7 @@ body::before {
   margin: 10px 0 0;
   padding: 8px 10px;
   border-left: 2px solid var(--line-strong);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -1896,7 +1897,7 @@ body::before {
 
 .auth-file {
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 
 .vault-backup {
@@ -1939,7 +1940,7 @@ body::before {
   justify-content: space-between;
   gap: 14px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -2189,7 +2190,7 @@ body::after {
   isolation: isolate;
   padding: 7px 12px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 600;
   color: var(--muted);
   text-decoration: none;
@@ -2219,7 +2220,7 @@ body::after {
 
 .btn--lg {
   padding: 13px 20px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   border-radius: 11px;
 }
 
@@ -2237,7 +2238,7 @@ body::after {
   align-items: center;
   gap: 7px;
   color: var(--cyan-text);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
   text-decoration: none;
 }
@@ -2264,7 +2265,7 @@ body::after {
 .lead {
   margin: 0;
   max-width: 52ch;
-  font-size: clamp(15px, 1.3vw, 17px);
+  font-size: clamp(calc(15px * var(--font-scale)), 1.3vw, calc(17px * var(--font-scale)));
   line-height: 1.7;
   color: var(--muted);
 }
@@ -2293,7 +2294,7 @@ body::after {
 .security-hero h1,
 .page-hero h1 {
   margin: 0;
-  font-size: clamp(28px, 3.6vw, 44px);
+  font-size: clamp(calc(28px * var(--font-scale)), 3.6vw, calc(44px * var(--font-scale)));
   line-height: 1.08;
   letter-spacing: -0.04em;
   font-weight: 800;
@@ -2302,7 +2303,7 @@ body::after {
 .page-hero h1,
 .security-hero h1 {
   margin: 16px 0 14px;
-  font-size: clamp(38px, 5.4vw, 70px);
+  font-size: clamp(calc(38px * var(--font-scale)), 5.4vw, calc(70px * var(--font-scale)));
   line-height: 1.02;
 }
 
@@ -2361,7 +2362,7 @@ body::after {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   color: var(--text-soft);
 }
 
@@ -2415,7 +2416,7 @@ body::after {
 
 .provider-head h2 {
   margin: 0 0 2px;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.02em;
 }
@@ -2429,7 +2430,7 @@ body::after {
   border: 1px solid var(--cyan-line);
   background: var(--cyan-soft);
   color: var(--cyan-text);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 700;
 }
 
@@ -2442,7 +2443,7 @@ body::after {
 
 .provider-facts dt {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -2450,7 +2451,7 @@ body::after {
 
 .provider-facts dd {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   color: var(--text-soft);
   overflow-wrap: anywhere;
 }
@@ -2478,21 +2479,21 @@ body::after {
 }
 
 .principle-id {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.1em;
   color: var(--amber-text);
 }
 
 .principle h2 {
   margin: 12px 0 8px;
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale));
   font-weight: 700;
   letter-spacing: -0.015em;
 }
 
 .principle p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -2517,7 +2518,7 @@ body::after {
 .vault-panel p {
   margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -2535,7 +2536,7 @@ body::after {
 
 .not-found h1 {
   margin: 0;
-  font-size: clamp(28px, 4vw, 44px);
+  font-size: clamp(calc(28px * var(--font-scale)), 4vw, calc(44px * var(--font-scale)));
   letter-spacing: -0.04em;
 }
 
@@ -2628,7 +2629,7 @@ body::after {
   padding: 7px 12px;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 600;
   text-decoration: none;
   transition: color 120ms ease, background 120ms ease;
@@ -2663,7 +2664,7 @@ body::after {
 
 .settings-panel-head h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.02em;
 }
@@ -2671,7 +2672,7 @@ body::after {
 .settings-panel-head p {
   margin: 0;
   max-width: 66ch;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -2698,7 +2699,7 @@ body::after {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   font-weight: 600;
   padding: 7px 14px;
   cursor: pointer;
@@ -2733,7 +2734,7 @@ body::after {
 }
 
 .settings-accent-value {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -2754,13 +2755,13 @@ body::after {
 
 .settings-row-copy strong {
   display: block;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   font-weight: 650;
 }
 
 .settings-row-copy p {
   margin: 3px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--muted);
 }
@@ -2775,7 +2776,7 @@ body::after {
   background: var(--surface);
   color: var(--muted);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 6px 12px 6px 8px;
@@ -2813,7 +2814,7 @@ body::after {
   border-left: 2px solid var(--cyan-line);
   border-radius: 0 10px 10px 0;
   background: var(--cyan-soft);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--text-soft);
 }
@@ -2843,13 +2844,13 @@ body::after {
 }
 
 .settings-item-main strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
 }
 
 .settings-item-main p {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -2917,7 +2918,7 @@ body::after {
 
 .mcp-consent {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--text-soft);
 }
@@ -2944,7 +2945,7 @@ body::after {
   align-items: baseline;
   padding: 6px 8px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   cursor: pointer;
 }
 
@@ -2966,7 +2967,7 @@ body::after {
 .mcp-tool-desc {
   grid-column: 2;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.45;
 }
 
@@ -2977,7 +2978,7 @@ body::after {
   border-radius: 8px;
   background: var(--surface-2);
   font-family: var(--mono, monospace);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2996,7 +2997,7 @@ body::after {
   border: 1px dashed var(--line-strong);
   border-radius: 12px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -3123,7 +3124,7 @@ body::after {
 
 .chat-title {
   margin: 14px 0 10px;
-  font-size: clamp(30px, 4vw, 46px);
+  font-size: clamp(calc(30px * var(--font-scale)), 4vw, calc(46px * var(--font-scale)));
   line-height: 1.02;
   letter-spacing: -0.045em;
   font-weight: 800;
@@ -3135,7 +3136,7 @@ body::after {
 
 .chat-hero .lead {
   max-width: 56ch;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 
 .chat-features {
@@ -3159,13 +3160,13 @@ body::after {
 
 .chat-feature h3 {
   margin: 10px 0 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 650;
 }
 
 .chat-feature p {
   margin: 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -3255,7 +3256,7 @@ body::after {
 
 .arena-empty p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -3337,7 +3338,7 @@ body::after {
 .vault-summary {
   margin: 0;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale));
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -3380,7 +3381,7 @@ body::after {
 
 .approval-head h2 {
   margin: 2px 0 0;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
 }
 
 .approval-icon {
@@ -3408,7 +3409,7 @@ body::after {
   margin: 0 0 14px;
   padding-left: 18px;
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.55;
 }
 
@@ -3416,7 +3417,7 @@ body::after {
   display: grid;
   gap: 8px;
   margin: 0 0 16px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 
 .approval-facts dt {
@@ -3453,14 +3454,14 @@ body::after {
   display: block;
   margin-bottom: 6px;
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
 }
 
 .risk-box ul {
   margin: 0;
   padding-left: 18px;
   color: var(--text-soft);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -3469,7 +3470,7 @@ body::after {
   gap: 8px;
   align-items: flex-start;
   margin-top: 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   color: var(--text-soft);
 }
 
@@ -3526,7 +3527,7 @@ body::after {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
 }
 
 .trace-status,
@@ -3540,13 +3541,13 @@ body::after {
 
 .trace-summary {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--text-soft);
 }
 
 .trace-path {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   color: var(--muted);
 }
 
@@ -3589,7 +3590,7 @@ body::after {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 
 .workspace-name {
@@ -3616,12 +3617,13 @@ body::after {
    The font size, the layout width and the contrast change the document.
    The accent never swaps amber and cyan.
    ========================================================================== */
-[data-font-size="small"] body {
-  font-size: 14px;
+/* The font scale multiplies every font size in the app (UX-06). */
+:root[data-font-size="small"] {
+  --font-scale: 0.933333;
 }
 
-[data-font-size="large"] body {
-  font-size: 16.5px;
+:root[data-font-size="large"] {
+  --font-scale: 1.1;
 }
 
 [data-layout-width="wide"] .page-main {
@@ -3665,7 +3667,7 @@ body::after {
 
 .tool-studio h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.01em;
 }
@@ -3674,7 +3676,7 @@ body::after {
   margin: 0;
   max-width: 66ch;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -3689,7 +3691,7 @@ body::after {
   margin: 4px 0 0;
   max-width: 58ch;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -3741,7 +3743,7 @@ body::after {
   background: var(--bg-deep);
   color: var(--text-soft);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -3804,7 +3806,7 @@ body::after {
 
 .tool-warn-head h2 {
   margin: 4px 0 0;
-  font-size: 21px;
+  font-size: calc(21px * var(--font-scale));
   font-weight: 780;
   letter-spacing: -0.02em;
 }
@@ -3812,7 +3814,7 @@ body::after {
 .tool-warn-text {
   margin: 0;
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -3827,7 +3829,7 @@ body::after {
   margin: 8px 0;
   padding-left: 18px;
   color: var(--text-soft);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -3864,7 +3866,7 @@ body::after {
 .backend-signed > p {
   margin: 0;
   color: var(--text-soft);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
 }
 
 .backend-roles {
@@ -3917,7 +3919,7 @@ body::after {
 
 .market-card-head strong {
   display: block;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 700;
 }
 
@@ -3928,7 +3930,7 @@ body::after {
 .market-card > p {
   margin: 0;
   color: var(--text-soft);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
 }
 
@@ -3966,7 +3968,7 @@ body::after {
 .market-publish h2,
 .request-form h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.015em;
 }
@@ -3976,7 +3978,7 @@ body::after {
   margin: 0;
   max-width: 72ch;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.6;
 }
 
@@ -4018,7 +4020,7 @@ body::after {
   background: var(--surface-2);
   color: var(--text-soft);
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   cursor: pointer;
 }
 
@@ -4048,14 +4050,14 @@ body::after {
 }
 
 .request-head strong {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 700;
 }
 
 .request-main > p {
   margin: 0;
   color: var(--text-soft);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale));
   line-height: 1.55;
 }
 

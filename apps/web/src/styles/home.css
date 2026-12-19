@@ -40,7 +40,7 @@
 .hp-index {
   display: block;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -49,7 +49,7 @@
 
 .hp-h2 {
   margin: 0;
-  font-size: clamp(1.95rem, 4.2vw, 3.6rem);
+  font-size: clamp(calc(1.95rem * var(--font-scale)), 4.2vw, calc(3.6rem * var(--font-scale)));
   line-height: 1.02;
   letter-spacing: -0.045em;
   font-weight: 800;
@@ -58,7 +58,7 @@
 .hp-section-note {
   margin: 12px 0 0;
   max-width: 48ch;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -121,7 +121,7 @@
   gap: 10px;
   margin: 0;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -148,7 +148,7 @@
 
 .hp-display {
   margin: clamp(16px, 3vh, 28px) 0 0;
-  font-size: clamp(2.8rem, 7.4vw, 7.1rem);
+  font-size: clamp(calc(2.8rem * var(--font-scale)), 7.4vw, calc(7.1rem * var(--font-scale)));
   line-height: 0.88;
   letter-spacing: -0.055em;
   font-weight: 800;
@@ -178,7 +178,7 @@
 .hp-lead {
   margin: clamp(16px, 3vh, 28px) 0 0;
   max-width: 46ch;
-  font-size: clamp(14px, 1.15vw, 17px);
+  font-size: clamp(calc(14px * var(--font-scale)), 1.15vw, calc(17px * var(--font-scale)));
   line-height: 1.65;
   color: var(--text-soft);
 }
@@ -198,7 +198,7 @@
   margin: clamp(20px, 3vh, 30px) 0 0;
   padding: 0;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
@@ -271,7 +271,7 @@
   justify-content: space-between;
   gap: 12px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: var(--muted);
@@ -340,7 +340,7 @@
   gap: 8px;
   margin: 0;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -461,7 +461,7 @@
   align-items: center;
   gap: 1px 7px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-soft);
@@ -486,7 +486,7 @@
 .hp-object-legend-model {
   grid-column: 2;
   overflow: hidden;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale));
   letter-spacing: 0.04em;
   text-transform: none;
   color: var(--muted);
@@ -504,7 +504,7 @@
   align-items: center;
   gap: 9px;
   margin: 0;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -512,7 +512,7 @@
   translate: -50% 0;
   pointer-events: none;
   opacity: 0.85;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
 }
 
 .hp-object-spec span + span {
@@ -530,7 +530,7 @@
   gap: 12px;
   writing-mode: vertical-rl;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--muted);
@@ -584,7 +584,7 @@
   align-items: center;
   gap: 8px;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -620,7 +620,7 @@
 
 .hp-prov-answer {
   margin: 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--text-soft);
 }
@@ -632,7 +632,7 @@
 }
 
 .hp-prov-count {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.1em;
   color: var(--muted);
   white-space: nowrap;
@@ -658,7 +658,7 @@
   align-items: center;
   gap: clamp(18px, 3vw, 38px);
   padding-inline: clamp(12px, 2vw, 26px);
-  font-size: clamp(19px, 2.5vw, 32px);
+  font-size: clamp(calc(19px * var(--font-scale)), 2.5vw, calc(32px * var(--font-scale)));
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--text-soft);
@@ -696,7 +696,7 @@
 .hp-statement-text {
   margin: 0;
   max-width: 24ch;
-  font-size: clamp(1.7rem, 4vw, 3.4rem);
+  font-size: clamp(calc(1.7rem * var(--font-scale)), 4vw, calc(3.4rem * var(--font-scale)));
   line-height: 1.04;
   letter-spacing: -0.045em;
   font-weight: 700;
@@ -731,7 +731,7 @@
 }
 
 .hp-ledger-value {
-  font-size: clamp(2.5rem, 5vw, 4.4rem);
+  font-size: clamp(calc(2.5rem * var(--font-scale)), 5vw, calc(4.4rem * var(--font-scale)));
   line-height: 0.9;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -741,13 +741,13 @@
 
 .hp-ledger-label {
   max-width: 26ch;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted);
 }
 
 .hp-ledger-note {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.12em;
   color: var(--amber-text);
 }
@@ -784,7 +784,7 @@
   grid-column: 2;
   margin: 0;
   max-width: 52ch;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -821,7 +821,7 @@
 }
 
 .hp-card-provider {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -829,21 +829,21 @@
 }
 
 .hp-card-index {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   letter-spacing: 0.12em;
   color: var(--amber-text);
 }
 
 .hp-card-model {
   margin: 14px 0 8px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   letter-spacing: 0.03em;
   color: var(--cyan-text);
 }
 
 .hp-card-text {
   margin: 0 0 16px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.55;
   color: var(--text-soft);
 }
@@ -862,7 +862,7 @@
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--line-soft);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -875,7 +875,7 @@
   gap: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -968,14 +968,14 @@
 }
 
 .hp-cell-num {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--font-scale));
   letter-spacing: 0.1em;
   color: var(--amber-text);
 }
 
 .hp-cell-title {
   margin: 24px 0 6px;
-  font-size: clamp(15px, 1.35vw, 18px);
+  font-size: clamp(calc(15px * var(--font-scale)), 1.35vw, calc(18px * var(--font-scale)));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -983,7 +983,7 @@
 .hp-cell-text {
   margin: 0;
   max-width: 54ch;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.55;
   color: var(--muted);
 }
@@ -1033,7 +1033,7 @@
 }
 
 .hp-step-num {
-  font-size: clamp(26px, 3.2vw, 40px);
+  font-size: clamp(calc(26px * var(--font-scale)), 3.2vw, calc(40px * var(--font-scale)));
   line-height: 1;
   font-weight: 700;
   color: transparent;
@@ -1048,7 +1048,7 @@
 
 .hp-step-title {
   margin: 0 0 6px;
-  font-size: clamp(16px, 1.5vw, 19px);
+  font-size: clamp(calc(16px * var(--font-scale)), 1.5vw, calc(19px * var(--font-scale)));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -1056,7 +1056,7 @@
 .hp-step-text {
   margin: 0;
   max-width: 48ch;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
@@ -1093,7 +1093,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale));
   line-height: 1.5;
   color: var(--text-soft);
 }
@@ -1173,7 +1173,7 @@
 .hp-seal-label {
   position: absolute;
   bottom: 6px;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--font-scale));
   letter-spacing: 0.16em;
   color: var(--muted);
 }
@@ -1196,7 +1196,7 @@
   display: flex;
   flex-direction: column;
   margin: 18px 0 0;
-  font-size: clamp(2.4rem, 6.4vw, 5.6rem);
+  font-size: clamp(calc(2.4rem * var(--font-scale)), 6.4vw, calc(5.6rem * var(--font-scale)));
   line-height: 0.92;
   letter-spacing: -0.055em;
   font-weight: 800;
@@ -1216,13 +1216,13 @@
 .hp-cta-side p {
   margin: 0;
   max-width: 34ch;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   line-height: 1.6;
   color: var(--muted);
 }
 
 .hp-cta-note {
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1325,7 +1325,7 @@
 
 @media (max-width: 720px) {
   .hp-display {
-    font-size: clamp(2.6rem, 12vw, 4.4rem);
+    font-size: clamp(calc(2.6rem * var(--font-scale)), 12vw, calc(4.4rem * var(--font-scale)));
   }
 
   .hp-hero-object {
@@ -1341,13 +1341,13 @@
   }
 
   .hp-object-head {
-    font-size: 8px;
+    font-size: calc(8px * var(--font-scale));
     letter-spacing: 0.1em;
   }
 
   .hp-object-spec {
     gap: 7px;
-    font-size: 8px;
+    font-size: calc(8px * var(--font-scale));
     letter-spacing: 0.1em;
   }
 
@@ -1426,7 +1426,7 @@
 }
 
 .hp-display {
-  font-size: clamp(2.5rem, 5vw, var(--text-3xl));
+  font-size: clamp(calc(2.5rem * var(--font-scale)), 5vw, var(--text-3xl));
   line-height: 1.02;
   letter-spacing: -0.04em;
 }
@@ -1571,7 +1571,7 @@
   }
 
   .hp-display {
-    font-size: 2.5rem;
+    font-size: calc(2.5rem * var(--font-scale));
   }
 
   .hp-kicker {
