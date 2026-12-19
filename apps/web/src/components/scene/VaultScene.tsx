@@ -289,7 +289,7 @@ export function VaultScene({ onSkip }: { onSkip: () => void }) {
         data-failed={failed}
         aria-hidden="true"
       />
-      <figcaption>Amber is the key. Cyan is the link. The scene stays in this browser.</figcaption>
+      <figcaption>The key and the link follow the theme. The scene stays in this browser.</figcaption>
     </figure>
   );
 }
