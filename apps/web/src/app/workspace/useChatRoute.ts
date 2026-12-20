@@ -26,6 +26,9 @@ interface UseChatRouteOptions {
   rememberRoute: boolean;
 }
 
+/** A stable empty list keeps the model fetch still when there is no key pool (PV-11). */
+const EMPTY_POOL_MODELS: string[] = [];
+
 /** The provider route of the workspace: provider, model, key and base URL. */
 export function useChatRoute(options: UseChatRouteOptions) {
   const { storage, username, session, keys, role, manifests, rememberRoute } = options;
@@ -58,7 +61,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
   /** The super key lists its members' catalog models and the "auto" route. */
   const poolModels = useMemo(() => {
     if (!isSuperKey) {
-      return [];
+      return EMPTY_POOL_MODELS;
     }
     const ids = new Set<string>(["auto"]);
     const allowedModels = selectedKey?.pool?.permissions.modelIds ?? [];
