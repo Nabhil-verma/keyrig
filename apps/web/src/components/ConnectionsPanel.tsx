@@ -230,8 +230,8 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
             ) : null}
           </div>
           <p className="hint">
-            The hosted keyrig site asks GitHub for a short code. Type the code on the GitHub page. keyrig then
-            holds a token in the encrypted vault. The token can read and write every repository of the account.
+            keyrig asks GitHub for a short code. Type the code on the GitHub page. keyrig then holds a token in the
+            encrypted vault. The token can read and write every repository of the account.
           </p>
         </>
       ) : (
@@ -299,12 +299,7 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
           )}
 
           <div className="btn-row">
-            <button
-              type="button"
-              className="btn btn--quiet btn--sm"
-              data-fx="off"
-              onClick={() => void disconnectGithub()}
-            >
+            <button type="button" className="btn btn--quiet btn--sm" onClick={() => void disconnectGithub()}>
               <Icon name="trash" size={12} />
               Disconnect GitHub
             </button>
@@ -326,7 +321,7 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
       ) : null}
 
       {error !== null ? (
-        <p className="callout callout--danger" role="alert">
+        <p className="callout" role="alert">
           {error}
         </p>
       ) : null}

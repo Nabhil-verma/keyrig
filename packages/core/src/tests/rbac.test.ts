@@ -42,11 +42,8 @@ describe("AC-01 the owner holds every permission key", () => {
     expect(can("member", "chat.send")).toBe(true);
     expect(can("member", "keys.manage")).toBe(true);
     expect(can("member", "roles.assign")).toBe(false);
-    expect(can("viewer", "chat.send")).toBe(true);
-    expect(can("viewer", "keys.manage")).toBe(true);
-    expect(can("viewer", "route.manage")).toBe(true);
-    expect(can("viewer", "arena.run")).toBe(true);
-    expect(can("viewer", "roles.assign")).toBe(false);
+    expect(can("viewer", "chat.send")).toBe(false);
+    expect(can("viewer", "keys.manage")).toBe(false);
     expect(can(null, "chat.send")).toBe(false);
   });
 });
@@ -77,7 +74,6 @@ describe("AC-04 a role change needs the roles.assign key", () => {
     const storage = await makeDevice(["alice", "bob"]);
     ensureAccountRole({ storage }, "alice");
     ensureAccountRole({ storage }, "bob");
-    assignRole({ storage, actor: "alice", target: "bob", role: "member" });
 
     const error = errorOf(() => assignRole({ storage, actor: "bob", target: "alice", role: "viewer" }));
     expect(error).toBeInstanceOf(KeyrigError);

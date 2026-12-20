@@ -1,4 +1,4 @@
-import type { UIMessage } from "./uiTypes";
+import type { UIMessage } from "./types";
 
 /** The newest exchanges that a shorten keeps. */
 export const KEEP_EXCHANGES = 4;

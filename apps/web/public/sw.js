@@ -5,7 +5,7 @@
 // in localStorage, which this worker does not read. A new deploy changes the
 // cache name, so the old shell is removed on activation.
 
-const CACHE = "keyrig-shell-v3";
+const CACHE = "keyrig-shell-v1";
 const SHELL = ["/", "/index.html", "/theme-init.js", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

@@ -6,7 +6,7 @@ Read this file before you change the repository. The rules apply to humans, Anti
 - Web app. React, TypeScript, Vite, Framer Motion.
 - npm workspaces: `apps/web`, `packages/shared`, `packages/providers`, `packages/core`, `docs/`, `tools/`.
 - Node 22 or newer. Dev server: `127.0.0.1:5199`. MIT license.
-- No keyrig server holds a key. Local mode has no server. The optional Worker backend stores accounts, roles, published tools, feature requests and votes only (D-07).
+- No keyrig server. All data stays on device.
 
 ## Product Rules (PR-01 to PR-05)
 Read `docs/PRODUCT_RULES.md`. Rules PR-01 to PR-05 are not optional.
@@ -18,7 +18,7 @@ Read `docs/PRODUCT_RULES.md`. Rules PR-01 to PR-05 are not optional.
 
 ## Writing Rules
 Read `docs/STYLE.md`. Write all UI text, docs, and error text in ASD-STE100 style:
-- Use 20 words or fewer for an instruction. Use 25 words or fewer for a description.
+- Short sentences (20 words or fewer).
 - Active voice and simple present tense.
 - One word for one meaning. No idioms.
 - An error message must state: what happened, and one action to fix it.
@@ -47,7 +47,6 @@ Read `docs/MAP.md`. Put each new file in the folder naming its role:
 | `apps/web/src/pages/settings/` | One section of the settings page |
 | `apps/web/src/components/` | A panel, a card or a drawer |
 | `apps/web/src/components/ui/` | A brand mark or an icon |
-| `apps/web/src/components/scene/` | A three.js renderer that loads on demand |
 | `apps/web/src/stores/` | A record that this browser saves |
 | `apps/web/src/services/` | A call that leaves the app |
 | `apps/web/src/lib/` | A pure helper |
@@ -61,9 +60,6 @@ Read `docs/MAP.md`. Put each new file in the folder naming its role:
 | `packages/core/src/keys/` | The key vault |
 | `packages/core/src/agent/` | The agent loop, the tools, the prompt and the commit call |
 | `packages/core/src/chat/` | The chat turn, the model list, the usage and the budget |
-| `docs/plans/` | One plan for work that is not executed |
-| `docs/archive/` | A dated record that is no longer current |
-| `docs/design/` | A design record |
 
 ## Key Safety and Security
 - Use PBKDF2-SHA256 with 600,000 iterations to derive vault keys.
@@ -79,9 +75,8 @@ Read `docs/MAP.md`. Put each new file in the folder naming its role:
 - Theme: Dark theme is default. Light theme must work. Respect `prefers-reduced-motion`.
 
 ## Decisions and Scope
-- Decisions: D-01 Web first. D-02 v1 is chat, arena, artifacts. D-03 Day-one providers: OpenAI-compatible, Anthropic, Ollama. D-04 No server in local mode. D-05 MIT license. D-06 Single user. D-07 Optional backend for accounts, roles, the marketplace and feature requests.
-- Built: encrypted vault, budgets, MCP connectors, the coding agent and local tools.
-- Not built yet: Windows desktop app, OS keychain, fallback chain, model migration, artifact canvas. Do not build these unless asked by name. See `docs/plans/`.
+- Decisions: D-01 Web first. D-02 v1 is chat, arena, artifacts. D-03 Day-one providers: OpenAI-compatible, Anthropic, Ollama. D-04 No server. D-05 MIT license. D-06 Single user.
+- Not built yet: desktop app, keychain, fallback chain, model migration, budgets, artifact canvas, MCP, coding agent. Do not build these unless asked by name.
 
 ## Git Rules
 - Small commits with imperative messages (e.g., `Add key label to answer card`).

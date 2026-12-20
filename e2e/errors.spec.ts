@@ -8,6 +8,11 @@ interface TestKey {
   secret: string;
 }
 
+async function closeShelf(page: Page): Promise<void> {
+  await page.locator(".ws-shelf-head").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator(".ws-shelf")).toHaveCount(0);
+}
+
 /** A new account, its keys and the route to the local fake provider. */
 async function setup(page: Page, username: string, keys: TestKey[]): Promise<void> {
   await page.goto("/app");
@@ -15,7 +20,9 @@ async function setup(page: Page, username: string, keys: TestKey[]): Promise<voi
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Repeat the password").fill(PASSWORD);
   await page.locator(".auth-submit").click();
-  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
+  // The workspace opens on Home, where the route button is not rendered.
+  await page.getByRole("tab", { name: "Chat" }).click();
+
   await page.getByRole("button", { name: "Keys", exact: true }).click();
   for (const [index, key] of keys.entries()) {
     await page.locator("#key-provider").selectOption("openai-compatible");
@@ -24,7 +31,7 @@ async function setup(page: Page, username: string, keys: TestKey[]): Promise<voi
     await page.getByRole("button", { name: "Save the key" }).click();
     await expect(page.locator("#vault-body .key-card")).toHaveCount(index + 1);
   }
-  await page.getByRole("complementary").getByRole("link", { name: "Chat", exact: true }).click();
+  await closeShelf(page);
 
   await page.getByRole("button", { name: "Provider and model" }).click();
   await page.locator("#provider").selectOption("openai-compatible");
@@ -65,7 +72,7 @@ test("a second key takes over a rejected request", async ({ page }) => {
   await card.getByRole("button", { name: "Use another key" }).click();
 
   const answer = page.locator(".ws-msg--ai").last();
-  await expect(answer.locator(".ws-message-body")).toContainText("local test provider");
+  await expect(answer.locator(".ws-body")).toContainText("local test provider");
   await expect(answer.locator(".ws-key")).toContainText("Another key");
   await expect(page.locator(".error-card")).toHaveCount(0);
 });
@@ -109,7 +116,7 @@ test("a good key answers and keeps the facts in view", async ({ page }) => {
   await send(page, "Say hello to the error test.");
 
   const answer = page.locator(".ws-msg--ai").last();
-  await expect(answer.locator(".ws-message-body")).toContainText("local test provider");
+  await expect(answer.locator(".ws-body")).toContainText("local test provider");
   await expect(answer.locator(".ws-meta")).toContainText("42 in · 11 out");
   await expect(answer.getByRole("button", { name: "Copy this answer" })).toBeVisible();
 });

@@ -5,7 +5,6 @@ import { Site } from "./Site";
 import "../styles/styles.css";
 import "../styles/home.css";
 import "../styles/workspace.css";
-import "../styles/themes.css";
 
 // The settings set the theme before the first paint, so the page does not flash.
 applySettings(getSettings());

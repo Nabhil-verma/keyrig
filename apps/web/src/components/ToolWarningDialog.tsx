@@ -63,7 +63,7 @@ export function ToolWarningDialog({ request, onClose, error }: ToolWarningDialog
             <Icon name="alert" size={18} />
           </span>
           <div>
-            <span className="eyebrow eyebrow--warn">{request.action}</span>
+            <span className="eyebrow eyebrow--amber">{request.action}</span>
             <h2 id="tool-warn-title">{TOOL_WARNING_TITLE}</h2>
           </div>
         </header>
@@ -88,7 +88,7 @@ export function ToolWarningDialog({ request, onClose, error }: ToolWarningDialog
             {permissionDataLabels(request.permissions).map((label) => (
               <span
                 key={label}
-                className={`chip ${label === "Can send data out" ? "chip--warn" : "chip--plain"}`}
+                className={`chip ${label === "Can send data out" ? "chip--amber" : "chip--plain"}`}
               >
                 {label}
               </span>

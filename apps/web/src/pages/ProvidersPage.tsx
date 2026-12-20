@@ -3,7 +3,6 @@ import { BUILTIN_MANIFESTS, type ProviderManifest } from "@keyrig/providers";
 import { SiteFooter, SiteHeader } from "../app/SiteChrome";
 import { Link } from "../app/router";
 import { fadeUp, stagger } from "../lib/motion";
-import { useReducedMotionPreference } from "../stores/settings";
 import { Icon } from "../components/ui/Icon";
 
 const AUTH_LABEL: Record<ProviderManifest["authType"], string> = {
@@ -29,14 +28,8 @@ const ABILITY_LABEL: Array<[keyof ProviderManifest["abilities"], string]> = [
 
 function ProviderCard({ manifest }: { manifest: ProviderManifest }) {
   const abilities = ABILITY_LABEL.filter(([key]) => manifest.abilities[key]);
-  const reduce = useReducedMotionPreference();
   return (
-    <motion.article
-      className="provider-card"
-      variants={fadeUp}
-      whileHover={reduce ? {} : { y: -4 }}
-      transition={{ duration: 0.25 }}
-    >
+    <motion.article className="provider-card" variants={fadeUp} whileHover={{ y: -4 }} transition={{ duration: 0.25 }}>
       <header className="provider-head">
         <span className="provider-glyph mono">{manifest.displayName.slice(0, 2).toUpperCase()}</span>
         <div>

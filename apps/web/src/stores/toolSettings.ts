@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { readStoredDocument, writeStoredDocument } from "@keyrig/shared";
-import { browserStorage } from "../lib/browserStorage";
+import { browserStorage } from "../lib/storage";
 
 /**
  * AS-01 and AS-06: the agent settings of this device.

@@ -16,35 +16,6 @@ async function signIn(page: Page, username: string): Promise<void> {
   await expect(page.locator(".status-chip")).toContainText(username);
 }
 
-test("the public home stops the route deck and ticker under reduced motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await page.waitForTimeout(300);
-
-  const ticker = page.locator(".hp-ticker-track");
-  await expect(ticker).toBeAttached();
-  expect(await ticker.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
-
-  const card = page.locator(".hp-card").first();
-  const before = await card.evaluate((element) => getComputedStyle(element).transform);
-  await page.locator("#rig").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  const after = await card.evaluate((element) => getComputedStyle(element).transform);
-  expect(after).toBe(before);
-});
-
-test("PR-01 /settings redirects to the signed-in settings page", async ({ page }) => {
-  const username = `sroute${Date.now().toString(36)}`;
-  await page.goto("/settings");
-  await expect(page.locator(".auth-card")).toBeVisible();
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("Repeat the password").fill(PASSWORD);
-  await page.locator(".auth-submit").click();
-  await expect(page.getByRole("heading", { name: "Settings and API keys" })).toBeVisible();
-  await expect(page).toHaveURL(/\/app\/settings$/);
-});
-
 test("the marketplace and the requests pages work without the backend", async ({ page }) => {
   await page.goto("/marketplace");
 
@@ -101,9 +72,9 @@ test("the dashboard shows the streak of this device", async ({ page }) => {
   await page.reload();
   await signIn(page, username);
 
-  const streak = page.locator(".stat-card").filter({ hasText: "Streak" });
-  await expect(streak.locator(".stat-value")).toHaveText("2");
-  await expect(streak).toContainText("Best 2");
+  await expect(page.locator(".dash-streak-number")).toHaveText("2");
+  await expect(page.locator(".dash-streak-meta")).toContainText("Best 2");
+  await expect(page.locator(".dash-streak-meta")).toContainText("today counts");
 });
 
 test("a deleted chat can be undone", async ({ page }) => {
@@ -148,8 +119,7 @@ test("a deleted chat can be undone", async ({ page }) => {
 
   await expect(page.locator(".ws-thread-title", { hasText: "Keep me" })).toHaveCount(1);
 
-  // 1. Open the chat from the sidebar. Deleting the chat hides it and offers the undo.
-  await page.locator(".ws-thread-title", { hasText: "Keep me" }).click();
+  // 1. Deleting the chat hides it and offers the undo.
   await page.getByRole("button", { name: "Delete Keep me" }).click();
   await expect(page.locator(".ws-thread-title", { hasText: "Keep me" })).toHaveCount(0);
   await expect(page.locator(".ws-undo")).toContainText("Keep me");

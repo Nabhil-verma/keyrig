@@ -10,7 +10,6 @@ import {
   findSecret,
   hashPassword,
   holdsKey,
-  isForeignOrigin,
   roleProblem,
   routeWithStore,
   statusProblem,
@@ -28,7 +27,6 @@ function memoryStore() {
   const requests = [];
   const votes = new Map();
   const requestVotes = new Map();
-  const signInFailures = new Map();
   return {
     accounts,
     sessions,
@@ -111,27 +109,6 @@ function memoryStore() {
       requestVotes.set(`${username}|${requestId}`, { username, requestId, up, createdAt });
       return true;
     },
-    async readSignInFailure(key) {
-      const row = signInFailures.get(key);
-      return row === undefined ? null : { ...row };
-    },
-    async recordSignInFailure({ key, now, windowMs, maximum, lockMs }) {
-      const current = signInFailures.get(key);
-      const entry =
-        current === undefined || now - current.first_at > windowMs
-          ? { key, count: 0, first_at: now, locked_until: 0 }
-          : current;
-      entry.count += 1;
-      if (entry.count >= maximum) {
-        entry.locked_until = now + lockMs;
-      }
-      signInFailures.set(key, entry);
-    },
-    async clearSignInFailures(keys) {
-      for (const key of keys) {
-        signInFailures.delete(key);
-      }
-    },
     async saveVote(vote) {
       votes.set(`${vote.username}|${vote.toolId}`, { ...vote });
     },
@@ -181,64 +158,6 @@ async function signedUp(store, username, password = "correct-horse") {
   const response = await route(post("/api/backend/account?mode=sign-up", { account: { username, password } }), store);
   return { response, cookie: cookieOf(response) };
 }
-
-describe("D-07 a mutation checks the origin", () => {
-  it("detects a foreign origin and ignores a safe method", () => {
-    const write = post("/api/backend/account?mode=sign-up", {}, undefined, { origin: "https://evil.test" });
-    const read = new Request("https://keyrig.test/api/backend/tools", {
-      headers: { origin: "https://evil.test" },
-    });
-
-    expect(isForeignOrigin(write)).toBe(true);
-    expect(isForeignOrigin(read)).toBe(false);
-  });
-
-  it("refuses a POST with a foreign origin and writes nothing", async () => {
-    const store = memoryStore();
-    const response = await route(
-      post(
-        "/api/backend/account?mode=sign-up",
-        { account: { username: "alice", password: "correct-horse" } },
-        undefined,
-        { origin: "https://evil.test" },
-      ),
-      store,
-    );
-
-    expect(response.status).toBe(403);
-    expect((await response.json()).error.code).toBe("origin_forbidden");
-    expect(store.accounts.size).toBe(0);
-  });
-
-  it("allows a POST with the same origin", async () => {
-    const store = memoryStore();
-    const response = await route(
-      post(
-        "/api/backend/account?mode=sign-up",
-        { account: { username: "alice", password: "correct-horse" } },
-        undefined,
-        { origin: "https://keyrig.test" },
-      ),
-      store,
-    );
-
-    expect(response.status).toBe(200);
-    expect(store.accounts.size).toBe(1);
-  });
-
-  it("allows a POST with no origin for a non-browser client", async () => {
-    const store = memoryStore();
-    const response = await route(
-      post("/api/backend/account?mode=sign-up", {
-        account: { username: "alice", password: "correct-horse" },
-      }),
-      store,
-    );
-
-    expect(response.status).toBe(200);
-    expect(store.accounts.size).toBe(1);
-  });
-});
 
 describe("PR-01 no key reaches the backend", () => {
   it("refuses a body that carries a key-like string", () => {

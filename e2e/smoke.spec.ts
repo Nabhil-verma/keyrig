@@ -5,22 +5,25 @@ const PASSWORD = "keyrig-smoke-password";
 const FAKE_BASE_URL = "http://127.0.0.1:8788/v1";
 const REPLY = "local test provider";
 
-/** The key vault lives on the Settings page, not on the chat itself. */
+/** The key vault and the profile live behind the rail, not on the chat itself. */
 async function openKeys(page: Page): Promise<void> {
-  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Keys", exact: true }).click();
+  if ((await page.locator(".ws-shelf").count()) === 0) {
+    await page.getByRole("button", { name: "Keys", exact: true }).click();
+  }
   await expect(page.locator("#key-provider")).toBeVisible();
 }
 
 async function closeDrawer(page: Page): Promise<void> {
-  await page.getByRole("complementary").getByRole("link", { name: "Chat", exact: true }).click();
+  await page.locator(".ws-shelf-head").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator(".ws-shelf")).toHaveCount(0);
 }
 
 /** The route sits in one popover, so the chat keeps its width. */
 async function openRoute(page: Page): Promise<void> {
-  const chatLink = page.getByRole("complementary").getByRole("link", { name: "Chat", exact: true });
-  if ((await chatLink.getAttribute("aria-current")) !== "page") {
-    await chatLink.click();
+  // The workspace opens on Home, where the route button is not rendered.
+  const chatTab = page.getByRole("tab", { name: "Chat" });
+  if ((await chatTab.getAttribute("aria-selected")) !== "true") {
+    await chatTab.click();
   }
   if ((await page.locator(".ws-popover").count()) === 0) {
     await page.getByRole("button", { name: "Provider and model" }).click();
@@ -83,13 +86,13 @@ test("a chat and an arena run against the fake provider", async ({ page }) => {
   await page.getByLabel("Prompt").fill("Say hello to the smoke test.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const answer = page.locator(".ws-msg--ai").last();
-  await expect(answer.locator(".ws-message-body")).toContainText(REPLY);
+  await expect(answer.locator(".ws-body")).toContainText(REPLY);
   await expect(answer.locator(".ws-meta")).toContainText("fake-model");
   await expect(answer.locator(".ws-meta")).toContainText("42 in · 11 out");
   await expect(answer.locator(".ws-meta")).toContainText("Local test key");
 
   // 6. Run the same provider in the arena with two models.
-  await page.getByRole("complementary").getByRole("link", { name: "Arena", exact: true }).click();
+  await page.getByRole("tab", { name: "Arena" }).click();
   const manual = page.locator("#arena-models");
   if (await manual.isVisible()) {
     await manual.fill("fake-model\nfake-model-small");
@@ -105,11 +108,4 @@ test("a chat and an arena run against the fake provider", async ({ page }) => {
   await expect(page.locator(".arena-result").first()).toContainText(REPLY);
   await expect(page.locator(".arena-result").last()).toContainText(REPLY);
   await expect(page.getByRole("button", { name: "Continue with this answer" })).toHaveCount(2);
-
-  // 7. PR-05 and UX-01: the dashboard shows the new chat and arena run without a reload.
-  await page.getByRole("complementary").getByRole("link", { name: "Dashboard", exact: true }).click();
-  const recentCard = page.locator(".stat-card").filter({ hasText: "Recent chats" });
-  await expect(recentCard.locator(".stat-value")).toHaveText("1");
-  const arenaCard = page.locator(".stat-card").filter({ hasText: "Arena" });
-  await expect(arenaCard.locator(".stat-value")).toHaveText("2");
 });

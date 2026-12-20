@@ -15,7 +15,7 @@ import {
   type ToolEntry,
   type ToolPermission,
 } from "@keyrig/core";
-import { getToolRegistry } from "../stores/toolStore";
+import { getToolRegistry } from "../stores/toolRegistry";
 import { browserToolWorker } from "../services/toolSandbox";
 import { ToolWarningDialog, type ToolWarningRequest } from "./ToolWarningDialog";
 import { Icon } from "./ui/Icon";
@@ -57,7 +57,7 @@ function permissionChips(permissions: readonly ToolPermission[]) {
   return permissions.map((permission) => (
     <span
       key={permission}
-      className={`chip ${permission === "none" ? "chip--plain" : "chip--warn"}`}
+      className={`chip ${permission === "none" ? "chip--plain" : "chip--amber"}`}
     >
       {PERMISSION_LABELS[permission]}
     </span>
@@ -374,7 +374,6 @@ export function ToolStudio() {
                 <button
                   type="button"
                   className="btn btn--quiet btn--sm"
-                  data-fx="off"
                   onClick={() => {
                     registry.remove(entry.tool.id);
                     refresh();

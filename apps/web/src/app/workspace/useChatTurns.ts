@@ -5,20 +5,18 @@ import {
   sendChat,
   type AgentApprovalRequest,
   type KeyView,
-  type RoleId,
   type SignedInAccount,
   type UsageBus,
 } from "@keyrig/core";
 import type { Catalog, Pricing, ProviderManifest } from "@keyrig/providers";
-import type { KeyrigErrorJSON, StorageLike } from "@keyrig/shared";
+import type { KeyrigErrorJSON } from "@keyrig/shared";
 import { expandContext } from "../../lib/composerTokens";
 import { createDeltaBuffer, type DeltaBuffer } from "../../lib/deltaBuffer";
 import { trimExchanges } from "../../lib/trimMessages";
-import { newId, type ArenaResult, type UIMessage } from "../../lib/uiTypes";
+import { newId, type ArenaResult, type UIMessage } from "../../lib/types";
 import { createToolRunTracker, retryMode } from "../../lib/turnRetry";
 import { runToolTurn } from "../../services/agentRun";
 import type { AccountConnections } from "../../stores/connections";
-import { readPoolUsage } from "../../stores/poolUsageStore";
 import { activeTools, type AgentSettings } from "../../stores/toolSettings";
 import type { Workspace, WorkspaceFile } from "../../stores/workspace";
 import {
@@ -27,7 +25,7 @@ import {
   safeError,
   toChatMessages,
   withOtherKeyAction,
-} from "../../lib/chatTurnHelpers";
+} from "./chatTurnHelpers";
 
 /** ER-04: the device knows that it is offline. The card stays until the network is back. */
 const OFFLINE_ERROR: KeyrigErrorJSON = {
@@ -90,9 +88,6 @@ function githubTarget(connections: AccountConnections | null): { owner: string; 
 
 interface UseChatTurnsOptions {
   session: SignedInAccount | null;
-  storage: StorageLike;
-  role: RoleId | null;
-  manifests: readonly ProviderManifest[];
   needsKey: boolean;
   selectedKey: KeyView | undefined;
   /** The keys for this provider. A second key can take over a failed request. */
@@ -130,9 +125,6 @@ interface UseChatTurnsOptions {
 export function useChatTurns(options: UseChatTurnsOptions) {
   const {
     session,
-    storage,
-    role,
-    manifests,
     needsKey,
     selectedKey,
     keys,
@@ -165,20 +157,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
   /** The keys that already failed one answer. A new key follows the failed one. */
   const triedKeys = useRef(new Map<string, Set<string>>());
 
-  /** A super key prices each member from the catalog, not from the route. */
-  const pricingFor = useCallback(
-    (memberProviderId: string, memberModel: string): Pricing | undefined =>
-      catalog?.providers[memberProviderId]?.models[memberModel]?.pricing,
-    [catalog],
-  );
-  const modelIdsForProvider = useCallback(
-    (memberProviderId: string): readonly string[] => {
-      const models = catalog?.providers[memberProviderId]?.models;
-      return models === undefined ? [] : Object.keys(models);
-    },
-    [catalog],
-  );
-
   const runAssistant = useCallback(
     async (assistantId: string, history: UIMessage[], keyOverride?: KeyView): Promise<void> => {
       const key = keyOverride ?? selectedKey;
@@ -190,7 +168,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
       setStreaming(true);
       // PV-08: join the deltas and render once for each frame.
       const buffer = createAssistantBuffer(assistantId, setMessages);
-      const poolUsage = key?.pool !== undefined ? readPoolUsage(storage, key.id) : undefined;
       try {
         const outcome = await sendChat({
           vault: session.vault,
@@ -201,11 +178,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
           systemPrompt: systemPromptText,
           ...(pricing !== undefined ? { pricing } : {}),
           ...(effectiveBaseUrl !== undefined ? { baseUrl: effectiveBaseUrl } : {}),
-          ...(role !== null ? { role } : {}),
-          manifests,
-          pricingFor,
-          modelIdsForProvider,
-          ...(poolUsage !== undefined ? { poolUsage } : {}),
           bus,
           signal: controller.signal,
           handlers: {
@@ -218,8 +190,8 @@ export function useChatTurns(options: UseChatTurnsOptions) {
         patchMessage(setMessages, assistantId, (message) => ({
           ...message,
           content: outcome.result.text,
-          model: outcome.result.model,
-          providerId: outcome.providerId,
+          model: modelId,
+          providerId,
           keyLabel: outcome.key?.label ?? "No key",
           costUsd: outcome.cost.usd,
           pricingKnown: outcome.cost.pricingKnown,
@@ -261,17 +233,13 @@ export function useChatTurns(options: UseChatTurnsOptions) {
     },
     [
       session,
-      storage,
-      role,
-      manifests,
       needsKey,
       selectedKey,
       keys,
       manifest,
       modelId,
+      providerId,
       pricing,
-      pricingFor,
-      modelIdsForProvider,
       effectiveBaseUrl,
       bus,
       systemPromptText,
@@ -301,8 +269,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
       let inputTokens = 0;
       let outputTokens = 0;
       let keyLabel = key?.label ?? "No key";
-      let usedProviderId = providerId;
-      let usedModel = modelId;
       const { owner, repo } = githubTarget(connections);
 
       try {
@@ -313,7 +279,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
           signal: controller.signal,
           workspace,
           callModel: async (outgoing, tools) => {
-            const poolUsage = key?.pool !== undefined ? readPoolUsage(storage, key.id) : undefined;
             const outcome = await sendChat({
               vault: session.vault,
               ...(key ? { keyId: key.id } : {}),
@@ -324,11 +289,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
               ...(tools.length > 0 ? { tools } : {}),
               ...(pricing !== undefined ? { pricing } : {}),
               ...(effectiveBaseUrl !== undefined ? { baseUrl: effectiveBaseUrl } : {}),
-              ...(role !== null ? { role } : {}),
-              manifests,
-              pricingFor,
-              modelIdsForProvider,
-              ...(poolUsage !== undefined ? { poolUsage } : {}),
               bus,
               signal: controller.signal,
               toolRan: tracker.ran,
@@ -340,8 +300,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
             inputTokens += outcome.result.usage.inputTokens;
             outputTokens += outcome.result.usage.outputTokens;
             keyLabel = outcome.key?.label ?? "No key";
-            usedProviderId = outcome.providerId;
-            usedModel = outcome.result.model;
             return { text: outcome.result.text, toolCalls: outcome.result.toolCalls ?? [] };
           },
           approve: (request) =>
@@ -374,8 +332,8 @@ export function useChatTurns(options: UseChatTurnsOptions) {
         patchMessage(setMessages, assistantId, (message) => ({
           ...message,
           content: result.text,
-          model: usedModel,
-          providerId: usedProviderId,
+          model: modelId,
+          providerId,
           keyLabel,
           costUsd: spent,
           pricingKnown,
@@ -399,15 +357,7 @@ export function useChatTurns(options: UseChatTurnsOptions) {
           return;
         }
         const error = safeError(caught);
-        patchMessage(setMessages, assistantId, (message) => ({
-          ...message,
-          costUsd: spent,
-          pricingKnown,
-          inputTokens,
-          outputTokens,
-          keyLabel,
-          error,
-        }));
+        patchMessage(setMessages, assistantId, (message) => ({ ...message, error }));
       } finally {
         setStreaming(false);
         abortRef.current = null;
@@ -423,9 +373,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
     },
     [
       session,
-      storage,
-      role,
-      manifests,
       workspace,
       needsKey,
       selectedKey,
@@ -434,8 +381,6 @@ export function useChatTurns(options: UseChatTurnsOptions) {
       manifest,
       modelId,
       pricing,
-      pricingFor,
-      modelIdsForProvider,
       effectiveBaseUrl,
       bus,
       providerId,
@@ -511,23 +456,7 @@ export function useChatTurns(options: UseChatTurnsOptions) {
           if (item.id !== message.id) {
             return item;
           }
-          const {
-            error: _removed,
-            model: _model,
-            providerId: _providerId,
-            keyLabel: _keyLabel,
-            costUsd: _costUsd,
-            pricingKnown: _pricingKnown,
-            inputTokens: _inputTokens,
-            outputTokens: _outputTokens,
-            cachedTokens: _cachedTokens,
-            cacheWriteTokens: _cacheWriteTokens,
-            cacheState: _cacheState,
-            stopReason: _stopReason,
-            tools: _tools,
-            scene: _scene,
-            ...rest
-          } = item;
+          const { error: _removed, ...rest } = item;
           return { ...rest, content: "" };
         }),
       );
@@ -622,14 +551,13 @@ export function useChatTurns(options: UseChatTurnsOptions) {
   );
 
   const runArena = useCallback(
-    async (prompt: string, chosen: string[], signal?: AbortSignal): Promise<ArenaResult[]> => {
+    async (prompt: string, chosen: string[]): Promise<ArenaResult[]> => {
       if (!session || (needsKey && !selectedKey)) {
         return [];
       }
-      const runOne = async (model: string): Promise<ArenaResult> => {
+      return Promise.all(
+        chosen.map(async (model) => {
           const started = performance.now();
-          const poolUsage =
-            selectedKey?.pool !== undefined ? readPoolUsage(storage, selectedKey.id) : undefined;
           try {
             const outcome = await sendChat({
               vault: session.vault,
@@ -642,17 +570,10 @@ export function useChatTurns(options: UseChatTurnsOptions) {
                 ? { pricing: catalog.providers[providerId]?.models[model]?.pricing }
                 : {}),
               ...(effectiveBaseUrl !== undefined ? { baseUrl: effectiveBaseUrl } : {}),
-              ...(role !== null ? { role } : {}),
-              manifests,
-              pricingFor,
-              modelIdsForProvider,
-              ...(poolUsage !== undefined ? { poolUsage } : {}),
-              ...(signal !== undefined ? { signal } : {}),
               bus,
             });
             return {
               model,
-              prompt,
               text: outcome.result.text,
               durationMs: performance.now() - started,
               costUsd: outcome.cost.usd,
@@ -667,12 +588,8 @@ export function useChatTurns(options: UseChatTurnsOptions) {
                 : {}),
             };
           } catch (caught) {
-            if (isCancelled(caught)) {
-              throw caught;
-            }
             return {
               model,
-              prompt,
               text: "",
               durationMs: performance.now() - started,
               costUsd: 0,
@@ -682,29 +599,17 @@ export function useChatTurns(options: UseChatTurnsOptions) {
               error: safeError(caught),
             };
           }
-      };
-      if (selectedKey?.pool !== undefined) {
-        const results: ArenaResult[] = [];
-        for (const model of chosen) {
-          results.push(await runOne(model));
-        }
-        return results;
-      }
-      return Promise.all(chosen.map(runOne));
+        }),
+      );
     },
     [
       session,
-      storage,
-      role,
-      manifests,
       needsKey,
       selectedKey,
       manifest,
       systemPromptText,
       catalog,
       providerId,
-      pricingFor,
-      modelIdsForProvider,
       effectiveBaseUrl,
       bus,
     ],

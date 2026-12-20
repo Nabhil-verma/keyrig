@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "@keyrig/shared";
-import type { ArenaRun, UIMessage } from "./uiTypes";
+import type { ArenaRun, UIMessage } from "./types";
 import type { StoredThread } from "../stores/threads";
 import {
   arenaRuns,

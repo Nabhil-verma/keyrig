@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { trimExchanges } from "./trimMessages";
-import type { UIMessage } from "./uiTypes";
+import type { UIMessage } from "./types";
 
 function exchange(question: string): UIMessage[] {
   const at = new Date().toISOString();

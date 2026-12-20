@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyView, RoleId, SignedInAccount } from "@keyrig/core";
-import { POOL_PROVIDER_ID, can, loadProviderModels } from "@keyrig/core";
+import { can, loadProviderModels } from "@keyrig/core";
 import {
-  baseUrlForAccount,
   checkBaseUrl,
   findModel,
   getManifest,
@@ -14,7 +13,7 @@ import {
 } from "@keyrig/providers";
 import type { StorageLike } from "@keyrig/shared";
 import { readRoute, writeRoute } from "../../stores/routeStore";
-import { safeError } from "../../lib/chatTurnHelpers";
+import { safeError } from "./chatTurnHelpers";
 
 interface UseChatRouteOptions {
   storage: StorageLike;
@@ -25,9 +24,6 @@ interface UseChatRouteOptions {
   manifests: readonly ProviderManifest[];
   rememberRoute: boolean;
 }
-
-/** A stable empty list keeps the model fetch still when there is no key pool (PV-11). */
-const EMPTY_POOL_MODELS: string[] = [];
 
 /** The provider route of the workspace: provider, model, key and base URL. */
 export function useChatRoute(options: UseChatRouteOptions) {
@@ -54,56 +50,13 @@ export function useChatRoute(options: UseChatRouteOptions) {
   );
   const pricing = catalogModel?.pricing;
   const providerKeys = keys.filter((key) => key.providerId === providerId);
-  const selectedKey = keys.find((key) => key.id === keyId && key.providerId === providerId);
-  const isSuperKey = providerId === POOL_PROVIDER_ID;
-  const accountBaseUrl = baseUrlForAccount(manifest, selectedKey?.projectId);
-
-  /** The super key lists its members' catalog models and the "auto" route. */
-  const poolModels = useMemo(() => {
-    if (!isSuperKey) {
-      return EMPTY_POOL_MODELS;
-    }
-    const ids = new Set<string>(["auto"]);
-    const allowedModels = selectedKey?.pool?.permissions.modelIds ?? [];
-    const allowedProviders = selectedKey?.pool?.permissions.providerIds ?? [];
-    const add = (model: string): void => {
-      if (allowedModels.length === 0 || allowedModels.includes(model)) {
-        ids.add(model);
-      }
-    };
-    for (const member of selectedKey?.pool?.members ?? []) {
-      if (allowedProviders.length > 0 && !allowedProviders.includes(member.providerId)) {
-        continue;
-      }
-      const memberManifest = manifests.find((item) => item.id === member.providerId);
-      if (memberManifest === undefined) {
-        continue;
-      }
-      if (member.models !== "all") {
-        for (const model of member.models) {
-          add(model);
-        }
-        continue;
-      }
-      if (memberManifest.defaultModel.trim().length > 0) {
-        add(memberManifest.defaultModel);
-      }
-      if (catalog !== null) {
-        for (const model of modelsForProvider(catalog, member.providerId)) {
-          add(model.id);
-        }
-      }
-    }
-    return [...ids].sort((left, right) =>
-      left === "auto" ? -1 : right === "auto" ? 1 : left.localeCompare(right),
-    );
-  }, [catalog, isSuperKey, manifests, selectedKey?.pool]);
+  const selectedKey = keys.find((key) => key.id === keyId);
 
   const baseUrlCheck =
     manifest.supportsCustomBaseUrl && baseUrl.trim().length > 0 ? checkBaseUrl(baseUrl.trim()) : null;
   const customBaseBlocked = baseUrlCheck !== null && !baseUrlCheck.allowed;
   const effectiveBaseUrl =
-    manifest.supportsCustomBaseUrl && baseUrl.trim().length > 0 ? baseUrl.trim() : accountBaseUrl;
+    manifest.supportsCustomBaseUrl && baseUrl.trim().length > 0 ? baseUrl.trim() : undefined;
 
   const applyManifest = useCallback((next: ProviderManifest | undefined): void => {
     setModelId(next?.defaultModel ?? "");
@@ -150,17 +103,8 @@ export function useChatRoute(options: UseChatRouteOptions) {
 
   /** PV-11: ask the provider for its model names after a short pause. */
   useEffect(() => {
-    if (isSuperKey) {
-      setProviderModels(poolModels);
-      setModelsBusy(false);
-      setModelsError(poolModels.length <= 1 ? "Add a member key to list its models." : null);
-      return;
-    }
     const canList = session !== null && can(role, "route.manage") && manifest.abilities.modelList;
-    const hasAccountId = (selectedKey?.projectId?.trim().length ?? 0) > 0;
-    const hasKey =
-      manifest.authType !== "api-key" ||
-      (providerKeys.length > 0 && (manifest.accountIdBaseUrl === undefined || hasAccountId));
+    const hasKey = manifest.authType !== "api-key" || providerKeys.length > 0;
     if (!canList || !hasKey) {
       setProviderModels([]);
       setModelsBusy(false);
@@ -213,7 +157,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [session, manifest, keyId, selectedKey?.projectId, effectiveBaseUrl, providerKeys.length, role, modelsNonce, isSuperKey, poolModels]);
+  }, [session, manifest, keyId, effectiveBaseUrl, providerKeys.length, role, modelsNonce]);
 
   /** Keep the route for this account. The write is best effort. */
   useEffect(() => {
@@ -227,10 +171,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
   const restoreRoute = (name: string, deviceKeys: KeyView[]): void => {
     const saved = readRoute(storage, name);
     const savedManifest = saved ? getManifest(manifests, saved.providerId) : undefined;
-    const savedKey =
-      saved !== null && savedManifest !== undefined
-        ? deviceKeys.find((key) => key.id === saved.keyId && key.providerId === savedManifest.id)
-        : undefined;
+    const savedKey = saved ? deviceKeys.find((key) => key.id === saved.keyId) : undefined;
     const first = manifests[0];
 
     setProviderModels([]);
@@ -251,7 +192,6 @@ export function useChatRoute(options: UseChatRouteOptions) {
 
   const changeProvider = (next: string): void => {
     setProviderId(next);
-    setKeyId(keys.find((key) => key.providerId === next)?.id ?? "");
     applyManifest(getManifest(manifests, next));
   };
 
@@ -278,8 +218,6 @@ export function useChatRoute(options: UseChatRouteOptions) {
     pricing,
     providerKeys,
     selectedKey,
-    isSuperKey,
-    poolModels,
     providerModels,
     modelsBusy,
     modelsError,

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createFullStorage, createMemoryStorage } from "@keyrig/shared";
 import {
@@ -36,11 +35,5 @@ describe("backlog #10 vault scene", () => {
     const storage = createFullStorage();
     expect(readVaultSceneSkipped(storage)).toBe(false);
     expect(() => markVaultSceneSkipped(storage)).not.toThrow();
-  });
-
-  it("BR-02 the vault scene caption says that the key and link follow the theme", () => {
-    const source = readFileSync(new URL("../components/scene/VaultScene.tsx", import.meta.url), "utf8");
-    expect(source).toContain("The key and the link follow the theme. The scene stays in this browser.");
-    expect(source).not.toContain("Amber is the key. Cyan is the link.");
   });
 });

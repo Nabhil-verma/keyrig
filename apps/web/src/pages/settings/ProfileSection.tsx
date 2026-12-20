@@ -1,6 +1,6 @@
 import { listAccounts, readAssignments } from "@keyrig/core";
 import { BackendPanel } from "../../components/BackendPanel";
-import { browserStorage } from "../../lib/browserStorage";
+import { browserStorage } from "../../lib/storage";
 import { DISPLAY_NAME_LIMIT, useSettings, writeSettings } from "../../stores/settings";
 import { Link } from "../../app/router";
 import { Section } from "./Section";
