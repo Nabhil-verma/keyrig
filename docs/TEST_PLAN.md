@@ -181,7 +181,7 @@ and no token.
 | B10 no session secret means no backend | `backend.test.mjs`: "B10 refuses every call when the session secret is missing" |
 | B10 no hosted salt means no hosted session | `hosted.test.mjs`: "B10 refuses the hosted sign-in without a long salt" |
 | PV-01 the offline shell caches only the shell | `offline.test.ts`: all cases; `e2e/offline.spec.ts`: a production preview reloads while offline and keeps a saved theme |
-| UX-06 the nine themes, effects and scene tokens | `themes.test.ts`, `themeTransition.test.ts`, `sceneTheme.test.ts`, `sceneMotion.test.ts`, `themeInit.test.ts`, `fx.test.ts`, `settings.test.ts`, `vaultScene.test.ts`; `e2e/themes.spec.ts`, `e2e/themes-review.spec.ts` |
+| UX-06 the nine themes, effects and scene tokens | `themes.test.ts`, `themeTransition.test.ts`, `sceneTheme.test.ts`, `sceneMotion.test.ts`, `themeInit.test.ts`, `fx.test.ts`, `settings.test.ts`, `vaultScene.test.ts`, `appearance.test.ts`; `e2e/themes.spec.ts`, `e2e/themes-review.spec.ts` |
 
 ## Offline start check (PV-01)
 
