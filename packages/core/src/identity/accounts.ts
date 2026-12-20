@@ -371,31 +371,10 @@ export async function signUp(input: AccountInput): Promise<SignedInAccount> {
   return { username, vault };
 }
 
-/** B6: an unknown name must cost the same work as a wrong password. */
-async function burnPasswordTime(password: string): Promise<void> {
-  try {
-    const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, [
-      "deriveBits",
-    ]);
-    await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        salt: new Uint8Array(16),
-        iterations: PBKDF2_ITERATIONS,
-        hash: "SHA-256",
-      },
-      material,
-      256,
-    );
-  } catch {
-    // The sign-in still fails. A missing WebCrypto must not change the message.
-  }
-}
-
 /**
  * Unlock the account's vault with the password. Unknown usernames and wrong
- * passwords return the same message and take the same hash work, so the form
- * does not reveal which usernames exist.
+ * passwords return the same message, so the form does not reveal which
+ * usernames exist.
  */
 export async function signIn(input: AccountInput): Promise<SignedInAccount> {
   const username = normalizeUsername(input.username);
@@ -407,7 +386,6 @@ export async function signIn(input: AccountInput): Promise<SignedInAccount> {
     });
 
   if (!listAccounts(input.storage).some((account) => account.username === username)) {
-    await burnPasswordTime(input.password);
     throw failure();
   }
 

@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { formatUsd, type CatalogModel } from "@keyrig/providers";
 import { ErrorCard } from "./ErrorCard";
 import { fadeUp, stagger } from "../lib/motion";
-import type { ArenaResult, ArenaRun } from "../lib/uiTypes";
+import type { ArenaResult, ArenaRun } from "../lib/types";
 import { Icon } from "./ui/Icon";
 
 interface ArenaPanelProps {
   models: CatalogModel[];
   canRun: boolean;
   blockReason: string | null;
-  onRun: (prompt: string, models: string[], signal?: AbortSignal) => Promise<ArenaResult[]>;
+  onRun: (prompt: string, models: string[]) => Promise<ArenaResult[]>;
   onPick: (prompt: string, result: ArenaResult) => void;
   /** UX-01: the saved run of the open chat. */
   saved?: ArenaRun | null;
@@ -22,21 +22,12 @@ export function ArenaPanel({ models, canRun, blockReason, onRun, onPick, saved =
   const [selected, setSelected] = useState<string[]>([]);
   const [results, setResults] = useState<ArenaResult[]>(saved?.results ?? []);
   const [running, setRunning] = useState(false);
-  const controllerRef = useRef<AbortController | null>(null);
-  const runIdRef = useRef(0);
 
-  // A saved run comes back with its chat. A run in flight is stopped.
+  // A saved run comes back with its chat. A run in flight is not replaced.
   useEffect(() => {
-    runIdRef.current += 1;
-    controllerRef.current?.abort();
-    controllerRef.current = null;
-    setRunning(false);
     setPrompt(saved?.prompt ?? "");
     setResults(saved?.results ?? []);
   }, [saved]);
-
-  // A hidden panel must not keep a paid call alive.
-  useEffect(() => () => controllerRef.current?.abort(), []);
 
   const manualModels = manual
     .split(/[\n,]/)
@@ -62,24 +53,11 @@ export function ArenaPanel({ models, canRun, blockReason, onRun, onPick, saved =
     if (text.length === 0 || selected.length === 0 || running) {
       return;
     }
-    const runId = runIdRef.current + 1;
-    runIdRef.current = runId;
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
     setRunning(true);
     try {
-      const next = await onRun(text, selected, controller.signal);
-      if (runIdRef.current === runId) {
-        setResults(next);
-      }
-    } catch {
-      // A stopped run keeps the results that are on screen.
+      setResults(await onRun(text, selected));
     } finally {
-      if (runIdRef.current === runId) {
-        setRunning(false);
-        controllerRef.current = null;
-      }
+      setRunning(false);
     }
   };
 
@@ -241,7 +219,7 @@ export function ArenaPanel({ models, canRun, blockReason, onRun, onPick, saved =
                     <button
                       type="button"
                       className="btn btn--primary btn--sm"
-                      onClick={() => onPick(result.prompt ?? saved?.prompt ?? prompt, result)}
+                      onClick={() => onPick(prompt, result)}
                     >
                       <Icon name="check" size={13} />
                       Continue with this answer

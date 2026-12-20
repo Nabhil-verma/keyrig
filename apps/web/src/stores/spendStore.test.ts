@@ -1,31 +1,6 @@
-import { createDocument, createMemoryStorage, type StorageLike } from "@keyrig/shared";
+import { createDocument, createMemoryStorage } from "@keyrig/shared";
 import { describe, expect, it } from "vitest";
-import {
-  addSpend,
-  readSpend,
-  readSpendHistory,
-  readSpendKnown,
-  retrySpendWrite,
-  spendWriteFailed,
-  utcDay,
-} from "./spendStore";
-
-/** A storage that refuses every write until the test repairs it. */
-function failWritesUntilRepair(storage: StorageLike): { repair: () => void } {
-  const setItem = storage.setItem.bind(storage);
-  let broken = true;
-  storage.setItem = (key, value) => {
-    if (broken) {
-      throw new Error("the storage is full");
-    }
-    setItem(key, value);
-  };
-  return {
-    repair: () => {
-      broken = false;
-    },
-  };
-}
+import { addSpend, readSpend, readSpendHistory, readSpendKnown, utcDay } from "./spendStore";
 
 describe("the daily spend record (CO-02)", () => {
   it("adds the costs of the day", () => {
@@ -102,38 +77,6 @@ describe("the daily spend record (CO-02)", () => {
     const storage = createMemoryStorage();
     addSpend(storage, 1, "2026-11-01", false);
     expect(readSpendHistory(storage, 1, "2026-11-01")[0]?.pricingKnown).toBe(false);
-  });
-
-  it("B6 keeps the cost of a failed write and saves it on the retry", () => {
-    const storage = createMemoryStorage();
-    const gate = failWritesUntilRepair(storage);
-
-    addSpend(storage, 0.4, "2026-11-01");
-    addSpend(storage, 0.2, "2026-11-01");
-    expect(spendWriteFailed()).toBe(true);
-    expect(readSpend(storage, "2026-11-01")).toBe(0);
-
-    gate.repair();
-    expect(retrySpendWrite(storage)).toBe(true);
-    expect(spendWriteFailed()).toBe(false);
-    expect(readSpend(storage, "2026-11-01")).toBeCloseTo(0.6, 8);
-  });
-
-  it("B6 keeps at most 31 days after a failed write", () => {
-    const storage = createMemoryStorage();
-    const gate = failWritesUntilRepair(storage);
-    const start = Date.parse("2026-12-01T00:00:00.000Z");
-    for (let offset = 0; offset < 40; offset += 1) {
-      const day = utcDay(new Date(start + offset * 86_400_000));
-      addSpend(storage, 1, day);
-    }
-
-    gate.repair();
-    expect(retrySpendWrite(storage)).toBe(true);
-    const raw = JSON.parse(storage.getItem("keyrig.spend.v1") ?? "{}") as {
-      data?: { days?: unknown[] };
-    };
-    expect(raw.data?.days).toHaveLength(31);
   });
 
   it("reads a v1 one-day record", () => {

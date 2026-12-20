@@ -60,7 +60,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, readonly PermissionKey[]> = {
   owner: PERMISSION_KEYS,
   admin: ["chat.send", "keys.manage", "route.manage", "arena.run", "roles.assign"],
   member: ["chat.send", "keys.manage", "route.manage", "arena.run"],
-  viewer: ["chat.send", "keys.manage", "route.manage", "arena.run"],
+  viewer: [],
 };
 
 export interface RoleAssignment {

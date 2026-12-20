@@ -2,10 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PASSWORD = "keyrig-move-password";
 
-/** The key vault lives on the Settings page, so each step opens it. */
+/** The key vault lives in the setup drawer, so each step opens it. */
 async function openKeys(page: Page): Promise<void> {
-  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Keys", exact: true }).click();
+  if ((await page.locator(".ws-shelf").count()) === 0) {
+    await page.getByRole("button", { name: "Keys", exact: true }).click();
+  }
   await expect(page.locator("#key-provider")).toBeVisible();
 }
 

@@ -4,7 +4,6 @@ import {
   animate,
   motion,
   useInView,
-  useMotionValue,
   useScroll,
   useSpring,
   useTransform,
@@ -14,8 +13,7 @@ import { BUILTIN_MANIFESTS } from "@keyrig/providers";
 import { SiteFooter, SiteHeader } from "../app/SiteChrome";
 import { Link } from "../app/router";
 import { EASE_OUT, fadeUp, stagger } from "../lib/motion";
-import { useReducedMotionPreference } from "../stores/settings";
-import { KeyRigObject } from "../components/scene/KeyRigObject";
+import { KeyRigObject } from "../components/KeyRigObject";
 import { Icon, type IconName } from "../components/ui/Icon";
 
 /** The three nodes of the routing visual. Each node has one example answer. */
@@ -69,15 +67,10 @@ function LineReveal({ children, delay = 0, className }: { children: string; dela
 function CountUp({ to }: { to: number }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
-  const reduce = useReducedMotionPreference();
   const [value, setValue] = useState(0);
 
   useEffect(() => {
     if (!inView) {
-      return;
-    }
-    if (reduce) {
-      setValue(to);
       return;
     }
     const controls = animate(0, to, {
@@ -86,18 +79,14 @@ function CountUp({ to }: { to: number }) {
       onUpdate: (latest) => setValue(Math.round(latest)),
     });
     return () => controls.stop();
-  }, [inView, to, reduce]);
+  }, [inView, to]);
 
   return <span ref={ref}>{value}</span>;
 }
 
 /** The hero glow follows the pointer. The glow is a CSS gradient driven by two variables. */
 function Hero() {
-  const reduce = useReducedMotionPreference();
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>): void => {
-    if (reduce) {
-      return;
-    }
     const rect = event.currentTarget.getBoundingClientRect();
     event.currentTarget.style.setProperty("--hx", `${event.clientX - rect.left}px`);
     event.currentTarget.style.setProperty("--hy", `${event.clientY - rect.top}px`);
@@ -414,11 +403,8 @@ function RouteCard({ item, index, progress }: RouteCardProps) {
 
 function RouteScene() {
   const ref = useRef<HTMLElement | null>(null);
-  const reduce = useReducedMotionPreference();
-  const still = useMotionValue(1);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const spring = useSpring(scrollYProgress, { stiffness: 90, damping: 28, restDelta: 0.001 });
-  const progress = reduce ? still : spring;
+  const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 28, restDelta: 0.001 });
 
   return (
     <section className="hp-scene" id="rig" ref={ref}>

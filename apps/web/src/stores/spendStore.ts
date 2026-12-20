@@ -79,35 +79,12 @@ function readDays(storage: StorageLike): SpendDay[] {
   );
 }
 
-let writeFailed = false;
-/** The days of a write that failed. A later write must keep these costs. */
-let pendingDays: SpendDay[] | null = null;
-
-/** True when the last spend write failed. The screen must then stop paid calls. */
-export function spendWriteFailed(): boolean {
-  return writeFailed;
-}
-
-function writeDays(storage: StorageLike, days: SpendDay[]): boolean {
+function writeDays(storage: StorageLike, days: SpendDay[]): void {
   try {
     writeStoredDocument(storage, SPEND_STORAGE_KEY, SPEND_SCHEMA_VERSION, { days });
-    writeFailed = false;
-    pendingDays = null;
-    return true;
   } catch {
-    // A full storage must not stop a chat. The screen must fail closed instead.
-    writeFailed = true;
-    pendingDays = days;
-    return false;
+    // A full storage must not stop a chat. The session still counts the spend.
   }
-}
-
-/**
- * B6: try the failed write again after the user frees storage. Returns true
- * when the record is saved. The retry keeps the costs of the failed write.
- */
-export function retrySpendWrite(storage: StorageLike): boolean {
-  return writeDays(storage, pendingDays ?? readDays(storage));
 }
 
 /** The spend of one day. A day with no record reads as zero. */
@@ -145,8 +122,7 @@ export function addSpend(
   pricingKnown = true,
 ): number {
   const cost = Number.isFinite(costUsd) && costUsd > 0 ? costUsd : 0;
-  // A failed write stays in memory. The next write must not lose its cost.
-  const days = pendingDays ?? readDays(storage);
+  const days = readDays(storage);
   const current = days.find((entry) => entry.day === day);
   const next = (current?.usd ?? 0) + cost;
   writeDays(
@@ -154,9 +130,7 @@ export function addSpend(
     [
       ...days.filter((entry) => entry.day !== day),
       { day, usd: next, pricingKnown: (current?.pricingKnown ?? true) && pricingKnown },
-    ]
-      .sort((left, right) => (left.day < right.day ? -1 : 1))
-      .slice(-MAX_DAYS),
+    ].sort((left, right) => (left.day < right.day ? -1 : 1)),
   );
   return next;
 }

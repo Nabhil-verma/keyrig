@@ -8,7 +8,7 @@ import {
   normalizeBudgetLimit,
 } from "@keyrig/core";
 import { formatUsd } from "@keyrig/providers";
-import { browserStorage } from "../../lib/browserStorage";
+import { browserStorage } from "../../lib/storage";
 import { readSpend, readSpendKnown } from "../../stores/spendStore";
 import { useSettings, writeSettings } from "../../stores/settings";
 import { Section } from "./Section";

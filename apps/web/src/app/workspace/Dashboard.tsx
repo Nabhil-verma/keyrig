@@ -1,20 +1,26 @@
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { KeyView, RoleId } from "@keyrig/core";
 import { formatUsd } from "@keyrig/providers";
-import { browserStorage } from "../../lib/browserStorage";
+import { navigate } from "../router";
+import { Icon, type IconName } from "../../components/ui/Icon";
+import { browserStorage } from "../../lib/storage";
 import {
   arenaRuns,
   greetingName,
+  keyLabelText,
+  readDashboardRecords,
   recentChats,
   weekCost,
+  type ArenaRunCard,
+  type RecentChat,
   type WeekCost,
 } from "../../lib/dashboard";
-import { readStreak, streakSummary } from "../../lib/streak";
-import { useSettings } from "../../stores/settings";
+import type { AgentSettings } from "../../stores/toolSettings";
 import type { StoredThread } from "../../stores/threads";
 import type { SpendDay } from "../../stores/spendStore";
-import type { AgentSettings } from "../../stores/toolSettings";
-import { Icon } from "../../components/ui/Icon";
+import { readStreak, streakSummary, type StreakState } from "../../lib/streak";
+
+type CardState = "loading" | "ready" | "error";
 
 interface DashboardProps {
   username: string;
@@ -30,109 +36,112 @@ interface DashboardProps {
   onOpenKeys: () => void;
 }
 
-const DAY = 86_400_000;
-
-function dayKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
+interface Loaded {
+  recent: RecentChat[];
+  arenas: ArenaRunCard[];
+  week: WeekCost;
+  streak: StreakState;
 }
 
-function timeAgo(iso: string | undefined): string {
-  if (iso === undefined) {
-    return "not used yet";
-  }
-  const then = Date.parse(iso);
-  if (!Number.isFinite(then)) {
-    return "not used yet";
-  }
-  const minutes = Math.max(0, Math.round((Date.now() - then) / 60_000));
-  if (minutes < 1) {
-    return "used just now";
-  }
-  if (minutes < 60) {
-    return `used ${minutes} min ago`;
-  }
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) {
-    return `used ${hours} h ago`;
-  }
-  const days = Math.round(hours / 24);
-  return `used ${days} ${days === 1 ? "day" : "days"} ago`;
-}
+const QUICK_STARTS: ReadonlyArray<{ id: string; label: string; hint: string; icon: IconName }> = [
+  { id: "new", label: "New chat", hint: "Ask one question with the route that you saved.", icon: "chat" },
+  { id: "arena", label: "Open the arena", hint: "Send one prompt to several models.", icon: "arena" },
+  { id: "keys", label: "Add a key", hint: "The key stays encrypted in this browser.", icon: "key" },
+  { id: "settings", label: "Change the look", hint: "Theme, density, font size and width.", icon: "settings" },
+];
 
-function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour < 12) {
-    return "Good morning";
-  }
-  if (hour < 18) {
-    return "Good afternoon";
-  }
-  return "Good evening";
-}
-
-function Card({
+function DashboardCard({
   title,
-  value,
-  label,
-  detail,
+  hint,
+  icon,
+  state,
+  onRetry,
   children,
-  tone,
-  action,
-  valueClass,
+  empty,
+  wide,
 }: {
   title: string;
-  value: ReactNode;
-  label: string;
-  detail?: ReactNode | undefined;
-  children?: ReactNode;
-  tone?: "key" | "cost" | "error" | undefined;
-  action?: { label: string; onClick: () => void } | undefined;
-  valueClass?: string | undefined;
+  hint: string;
+  icon: IconName;
+  state: CardState;
+  onRetry?: () => void;
+  children: ReactNode;
+  /** The text of the empty state. An empty string shows the children. */
+  empty: string;
+  wide?: boolean;
 }) {
   return (
-    <section className={`stat-card${tone === undefined ? "" : ` stat-card--${tone}`}`} aria-label={title}>
-      <h2>{title}</h2>
-      <strong className={`stat-value${valueClass === undefined ? "" : ` ${valueClass}`}`}>{value}</strong>
-      <span className="stat-label">{label}</span>
-      {detail === undefined ? null : <span className="stat-detail">{detail}</span>}
-      {children}
-      {action === undefined ? null : (
-        <button
-          type="button"
-          className={`text-link stat-action${tone === "key" ? " stat-action--key" : ""}`}
-          onClick={action.onClick}
-        >
-          {action.label}
-          <Icon name="arrow" size={12} />
-        </button>
-      )}
+    <section className={`dash-card${wide === true ? " dash-card--wide" : ""}`} aria-label={title}>
+      <header className="dash-card-head">
+        <span className="dash-card-icon">
+          <Icon name={icon} size={15} />
+        </span>
+        <div>
+          <h2>{title}</h2>
+          <p>{hint}</p>
+        </div>
+      </header>
+      <div className="dash-card-body" aria-busy={state === "loading"}>
+        {state === "loading" ? (
+          <div className="dash-skeleton" role="status">
+            <span />
+            <span />
+            <span />
+            <span className="visually-hidden">Loading {title}.</span>
+          </div>
+        ) : state === "error" ? (
+          <div className="dash-error" role="alert">
+            <p>keyrig cannot read this record. The browser storage is full or blocked.</p>
+            {onRetry ? (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={onRetry}>
+                <Icon name="refresh" size={12} />
+                Try again
+              </button>
+            ) : null}
+          </div>
+        ) : empty.length > 0 ? (
+          <p className="dash-empty">{empty}</p>
+        ) : (
+          children
+        )}
+      </div>
     </section>
   );
 }
 
-function Trend({ now, before, unit }: { now: number; before: number; unit: string }) {
-  if (now === 0 && before === 0) {
-    return <span>No data yet.</span>;
+function timeAgo(iso: string): string {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) {
+    return "";
   }
-  if (before === 0) {
-    return <span>No earlier data.</span>;
+  const minutes = Math.max(0, Math.round((Date.now() - then) / 60_000));
+  if (minutes < 1) {
+    return "just now";
   }
-  const delta = Math.round(((now - before) / before) * 100);
-  const sign = delta > 0 ? "+" : "";
-  return (
-    <span>
-      {sign}
-      {delta}% {unit} vs the 7 days before
-    </span>
-  );
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) {
+    return `${hours} h ago`;
+  }
+  const days = Math.round(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-/** The dashboard. Every number comes from this browser. No data means an empty state (PR-05). */
+/**
+ * Phase 1: the Home dashboard.
+ *
+ * Six cards with clear groups: quick start, recent chats, key status, arena
+ * runs, streak and the cost of the week. Each card has a loading, empty and
+ * error state. Every number comes from this browser (PR-05).
+ */
 export function Dashboard({
   username,
   displayName,
   role,
   keys,
+  agentSettings,
   threads,
   spendDays,
   onNewChat,
@@ -140,235 +149,258 @@ export function Dashboard({
   onOpenArena,
   onOpenKeys,
 }: DashboardProps) {
-  const settings = useSettings();
-  const now = new Date();
-  const week = useMemo(() => weekCost(spendDays, now), [spendDays, now]);
-  const streak = useMemo(() => streakSummary(readStreak(browserStorage())), [threads]);
-  const recent = useMemo(() => recentChats(threads, 3), [threads]);
-  const arenas = useMemo(() => arenaRuns(threads, 1), [threads]);
+  const [state, setState] = useState<CardState>("loading");
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
 
-  const todayKey = dayKey(now);
-  const today = spendDays.find((entry) => entry.day === todayKey);
-  const todayUsd = today?.usd ?? 0;
-  const limit = settings.dailyBudgetUsd;
-  const ratio = limit === null || limit <= 0 ? null : Math.min(1, todayUsd / limit);
-
-  const answers = useMemo(
-    () =>
-      threads
-        .flatMap((thread) => thread.messages.map((message) => ({ thread, message })))
-        .filter((row) => row.message.role === "assistant" && row.message.error === undefined),
-    [threads],
-  );
-  const tokens = answers.reduce(
-    (sum, row) => sum + (row.message.inputTokens ?? 0) + (row.message.outputTokens ?? 0),
-    0,
-  );
-  const weekAnswers = answers.filter((row) => Date.parse(row.message.at) >= now.getTime() - 7 * DAY);
-  const beforeAnswers = answers.filter((row) => {
-    const at = Date.parse(row.message.at);
-    return at >= now.getTime() - 14 * DAY && at < now.getTime() - 7 * DAY;
-  });
-  const errors = useMemo(
-    () =>
-      threads
-        .flatMap((thread) => thread.messages.map((message) => ({ thread, message })))
-        .filter(
-          (row) =>
-            row.message.error !== undefined &&
-            Date.parse(row.message.at) >= now.getTime() - 7 * DAY,
-        ),
-    [threads, now],
-  );
-  const lastError = errors.sort((a, b) => (a.message.at < b.message.at ? 1 : -1))[0];
-
-  const weekBefore = useMemo((): WeekCost => {
-    const days: SpendDay[] = [];
-    for (let index = 13; index >= 7; index -= 1) {
-      const key = dayKey(new Date(now.getTime() - index * DAY));
-      const entry = spendDays.find((day) => day.day === key);
-      days.push(entry ?? { day: key, usd: 0, pricingKnown: true });
-    }
-    return {
-      totalUsd: Math.round(days.reduce((sum, day) => sum + day.usd, 0) * 10_000) / 10_000,
-      days,
-      pricingKnown: days.every((day) => day.pricingKnown),
-      estimated: true,
+  const load = useCallback(() => {
+    setState("loading");
+    let active = true;
+    // Read again from the device, so the dashboard shows the saved record.
+    void Promise.resolve()
+      .then(() => readDashboardRecords(browserStorage(), username))
+      .then((records) => {
+        if (!active) {
+          return;
+        }
+        setLoaded({
+          recent: recentChats(records.threads),
+          arenas: arenaRuns(records.threads),
+          week: weekCost(records.spendDays),
+          streak: records.streak,
+        });
+        setState("ready");
+      })
+      .catch(() => {
+        if (active) {
+          setState("error");
+        }
+      });
+    return () => {
+      active = false;
     };
-  }, [spendDays, now]);
+  }, [username]);
 
-  const newestKey = keys
-    .filter((key) => key.lastUsedAt !== undefined)
-    .sort((left, right) => ((left.lastUsedAt ?? "") < (right.lastUsedAt ?? "") ? 1 : -1))[0];
-  const weekMax = Math.max(...week.days.map((day) => day.usd), 0.0001);
-  const arena = arenas[0];
-  const dateText = new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(now);
+  useEffect(() => load(), [load]);
+
+  const week = loaded?.week ?? weekCost(spendDays);
+  const recent = loaded?.recent ?? recentChats(threads);
+  const arenas = loaded?.arenas ?? arenaRuns(threads);
+  const streak = streakSummary(loaded?.streak ?? readStreak(browserStorage()));
+  const toolsOn = agentSettings.enabled && agentSettings.acknowledgedVersion > 0;
+  const greeting = greetingName(displayName, username);
+  const weekMax = Math.max(...week.days.map((entry) => entry.usd), 0.0001);
+
+  const quick = (id: string): void => {
+    if (id === "new") {
+      onNewChat();
+      return;
+    }
+    if (id === "arena") {
+      onOpenArena();
+      return;
+    }
+    if (id === "keys") {
+      onOpenKeys();
+      return;
+    }
+    navigate("/settings");
+  };
 
   return (
     <div className="dash">
-      <header className="dash-page-head">
-        <div>
-          <span className="eyebrow">Home</span>
-          <h1>
-            {greeting(now)}, {greetingName(displayName, username)}
-          </h1>
-          <p>
-            {dateText} · {role === null ? "No role set" : `Role: ${role}`} · All data stays in this browser.
-          </p>
-        </div>
-        <button type="button" className="btn btn--primary btn--sm dash-action" onClick={onNewChat}>
-          <Icon name="plus" size={13} />
-          New chat
-        </button>
+      <header className="dash-hero">
+        <span className="eyebrow eyebrow--amber">Home</span>
+        <h1>
+          Welcome back, <span className="accent">{greeting}</span>
+        </h1>
+        <p>
+          {role === null
+            ? "Your role is not set on this device."
+            : `Your role is ${role}. Everything here comes from this browser.`}
+        </p>
       </header>
 
       <div className="dash-grid">
-        <Card
-          title="Keys saved"
-          value={keys.length}
-          label={keys.length === 1 ? "key saved" : "keys saved"}
-          detail={keys.length === 0 ? "The vault is unlocked. No key is saved." : timeAgo(newestKey?.lastUsedAt)}
-          tone="key"
-          action={{ label: keys.length === 0 ? "Add a key" : "Manage keys", onClick: onOpenKeys }}
-        />
-
-        <Card
-          title="Cost this week"
-          value={week.pricingKnown ? formatUsd(week.totalUsd) : "unknown"}
-          valueClass={week.pricingKnown ? undefined : "stat-value--text"}
-          label={week.pricingKnown ? "this week · estimated" : "this week · price unknown"}
-          detail={
-            week.pricingKnown ? (
-              <Trend now={week.totalUsd} before={weekBefore.totalUsd} unit="cost" />
-            ) : (
-              "Some prices are unknown."
-            )
-          }
-          tone="cost"
-        >
-          <div className="stat-bars" role="img" aria-label="Daily cost for the last seven days">
-            {week.days.map((day) => (
-              <span
-                key={day.day}
-                className="stat-bar"
-                style={{ height: `${Math.max(4, Math.round((day.usd / weekMax) * 100))}%` }}
-                title={`${day.day}: ${formatUsd(day.usd, day.pricingKnown)}`}
-              />
-            ))}
-          </div>
-        </Card>
-
-        <Card
-          title="Answers"
-          value={answers.length}
-          label="saved answers"
-          detail={`${tokens.toLocaleString()} tokens`}
-        >
-          <span className="stat-detail">
-            <Trend now={weekAnswers.length} before={beforeAnswers.length} unit="answers" />
-          </span>
-        </Card>
-
-        <Card
-          title="Today"
-          value={(today?.pricingKnown ?? true) ? formatUsd(todayUsd) : "unknown"}
-          valueClass={(today?.pricingKnown ?? true) ? undefined : "stat-value--text"}
-          label={
-            (today?.pricingKnown ?? true)
-              ? limit === null
-                ? "no daily limit"
-                : `of ${formatUsd(limit)}`
-              : "price unknown"
-          }
-          detail={
-            !(today?.pricingKnown ?? true)
-              ? "The provider did not report a price."
-              : ratio === null
-                ? "Set a daily limit in Settings."
-                : `${Math.round(ratio * 100)}% of today's budget`
-          }
-        >
-          {ratio === null || !(today?.pricingKnown ?? true) ? null : (
-            <div className="stat-meter" role="img" aria-label={`${Math.round(ratio * 100)} percent of the daily budget`}>
-              <span style={{ width: `${Math.round(ratio * 100)}%` }} />
-            </div>
-          )}
-        </Card>
-
-        <Card
-          title="Recent chats"
-          value={recent.length}
-          label="recent chats"
-          detail={recent.length === 0 ? "No chat yet." : undefined}
-          action={recent.length === 0 ? { label: "Start a chat", onClick: onNewChat } : undefined}
-        >
-          {recent.length === 0 ? null : (
-            <ul className="stat-list">
-              {recent.map((chat) => {
-                const thread = threads.find((item) => item.id === chat.id);
-                const last = thread?.messages.findLast((message) => message.role === "assistant");
-                return (
-                  <li key={chat.id}>
-                    <button type="button" onClick={() => thread !== undefined && onOpenThread(thread)}>
-                      <span>{chat.title}</span>
-                      <small>
-                        {last?.model ?? "No model"} · {last?.keyLabel ?? "no key"}
-                      </small>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-
-        <Card
-          title="Arena"
-          value={arena?.models.length ?? 0}
-          label="models compared"
-          detail={arena === undefined ? "No arena run yet." : arena.prompt}
-          action={{ label: arena === undefined ? "Open the Arena" : "Run again", onClick: onOpenArena }}
-        >
-          {arena === undefined ? null : (
-            <span className="stat-detail">
-              {arena.models.join(" · ")} · {formatUsd(arena.costUsd, arena.pricingKnown)}
+        <section className="dash-card dash-card--wide" aria-label="Quick start">
+          <header className="dash-card-head">
+            <span className="dash-card-icon">
+              <Icon name="spark" size={15} />
             </span>
-          )}
-        </Card>
+            <div>
+              <h2>Quick start</h2>
+              <p>Four ways into the work. No card blocks another.</p>
+            </div>
+          </header>
+          <div className="dash-card-body">
+            <div className="dash-quick">
+              {QUICK_STARTS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="dash-quick-item"
+                  onClick={() => quick(item.id)}
+                >
+                  <span className="dash-quick-icon">
+                    <Icon name={item.icon} size={15} />
+                  </span>
+                  <span>
+                    <strong>{item.label}</strong>
+                    <em>{item.hint}</em>
+                  </span>
+                  <Icon name="arrow" size={13} />
+                </button>
+              ))}
+            </div>
+            <div className="dash-facts">
+              <span className={`chip ${toolsOn ? "chip--cyan" : "chip--plain"}`}>
+                <Icon name="bolt" size={10} />
+                {toolsOn ? `${agentSettings.enabledTools.length} tools on` : "tools off"}
+              </span>
+              <span className="chip chip--plain">
+                <Icon name="key" size={10} />
+                {keys.length} {keys.length === 1 ? "key" : "keys"}
+              </span>
+            </div>
+          </div>
+        </section>
 
-        <Card
-          title="Errors"
-          value={errors.length}
-          label="errors this week"
-          detail={
-            lastError?.message.error === undefined
-              ? "No errors this week."
-              : `${lastError.message.error.code} · ${timeAgo(lastError.message.at)}`
-          }
-          tone={errors.length > 0 ? "error" : undefined}
-          action={
-            lastError === undefined
-              ? undefined
-              : { label: "Open chat", onClick: () => onOpenThread(lastError.thread) }
-          }
-        />
+        <DashboardCard
+          title="Recent chats"
+          hint="The newest saved chats of this account."
+          icon="chat"
+          state={state}
+          onRetry={load}
+          empty="No chat yet. Start one with a quick start button."
+        >
+          <ul className="dash-list">
+            {recent.map((chat) => (
+              <li key={chat.id}>
+                <button
+                  type="button"
+                  className="dash-row"
+                  onClick={() => {
+                    const thread = threads.find((item) => item.id === chat.id);
+                    if (thread !== undefined) {
+                      onOpenThread(thread);
+                    }
+                  }}
+                >
+                  <span className="dash-row-main">
+                    <strong>{chat.title}</strong>
+                    <em>{chat.preview}</em>
+                  </span>
+                  <span className="dash-row-meta">
+                    {timeAgo(chat.updatedAt)}
+                    <small>
+                      {chat.messageCount} {chat.messageCount === 1 ? "message" : "messages"}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DashboardCard>
 
-        <Card
+        <DashboardCard
+          title="Key status"
+          hint="Only a label and the last four characters (KS-04)."
+          icon="key"
+          state="ready"
+          empty={keys.length === 0 ? "No key yet. Add one to use a provider that needs a key." : ""}
+        >
+          <ul className="dash-list">
+            {keys.slice(0, 6).map((key) => (
+              <li key={key.id} className="dash-key">
+                <span className="dash-row-main">
+                  <strong className="mono">{keyLabelText(key)}</strong>
+                  <em>{key.providerId}</em>
+                </span>
+                <span className="chip chip--amber">saved</span>
+              </li>
+            ))}
+          </ul>
+        </DashboardCard>
+
+        <DashboardCard
+          title="Last arena runs"
+          hint="One prompt on several models (UX-01)."
+          icon="arena"
+          state={state}
+          onRetry={load}
+          empty="No arena run yet. The arena compares the answers and the cost."
+        >
+          <ul className="dash-list">
+            {arenas.map((run) => (
+              <li key={`${run.threadId}-${run.at}`} className="dash-arena">
+                <span className="dash-row-main">
+                  <strong>{run.prompt.length > 60 ? `${run.prompt.slice(0, 59)}…` : run.prompt}</strong>
+                  <em>{run.models.join(" · ")}</em>
+                </span>
+                <span className="dash-row-meta">
+                  {formatUsd(run.costUsd, run.pricingKnown)}
+                  <small>{timeAgo(run.at)}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </DashboardCard>
+
+        <DashboardCard
           title="Streak"
-          value={streak.current}
-          label="day streak"
-          detail={`Best ${streak.best} ${streak.best === 1 ? "day" : "days"}`}
-        />
-      </div>
+          hint="Days with at least one answer. The count stays on this device (PR-05)."
+          icon="spark"
+          state="ready"
+          empty={
+            streak.current === 0
+              ? "No streak yet. One answer today starts it. A missed day ends the run, and your best stays — no guilt."
+              : ""
+          }
+        >
+          <div className="dash-streak">
+            <span className="dash-streak-number">{streak.current}</span>
+            <span className="dash-streak-unit">
+              {streak.current === 1 ? "day in a row" : "days in a row"}
+            </span>
+            <div className="dash-streak-meta">
+              <span>Best {streak.best}</span>
+              <span>
+                {streak.totalDays} active {streak.totalDays === 1 ? "day" : "days"}
+              </span>
+              <span className={streak.activeToday ? "ws-good" : ""}>
+                {streak.activeToday ? "today counts" : "no answer today yet"}
+              </span>
+            </div>
+          </div>
+        </DashboardCard>
 
-      <footer className="dash-foot">
-        <span>Local only · Telemetry off</span>
-        <span>Updated {new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(now)}</span>
-      </footer>
+        <DashboardCard
+          title="Cost this week"
+          hint="The last seven UTC days. Every cost is an estimate (CO-02)."
+          icon="wallet"
+          state={state}
+          onRetry={load}
+          empty=""
+        >
+          <div className="dash-cost">
+            <strong className="dash-cost-total">{formatUsd(week.totalUsd, week.pricingKnown)}</strong>
+            <span className="dash-cost-note">
+              {week.pricingKnown ? "estimated" : "some costs unknown"}
+            </span>
+          </div>
+          <ol className="dash-bars" aria-label="Cost by day">
+            {week.days.map((day) => (
+              <li key={day.day}>
+                <span
+                  className="dash-bar"
+                  style={{ height: `${Math.max(4, Math.round((day.usd / weekMax) * 100))}%` }}
+                  title={`${day.day}: ${formatUsd(day.usd, day.pricingKnown)}`}
+                />
+                <small>{day.day.slice(8)}</small>
+              </li>
+            ))}
+          </ol>
+        </DashboardCard>
+      </div>
     </div>
   );
 }

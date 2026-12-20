@@ -1,5 +1,5 @@
 import type { AgentEvent } from "@keyrig/core";
-import type { TurnMode, UIMessage } from "./uiTypes";
+import type { TurnMode, UIMessage } from "./types";
 
 /**
  * BUG-03: a retry uses the mode that started the turn, not the live tool switch.
