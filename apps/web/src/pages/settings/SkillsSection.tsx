@@ -91,6 +91,7 @@ export function SkillsSection() {
                 <button
                   type="button"
                   className="btn btn--quiet btn--sm"
+                  data-fx="off"
                   onClick={() => setSkills(removeSkill(skill.id))}
                 >
                   <Icon name="trash" size={12} />

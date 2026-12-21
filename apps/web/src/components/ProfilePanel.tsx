@@ -177,6 +177,13 @@ export function ProfilePanel({
         </div>
       )}
 
+      {manifest.accountIdLabel ? (
+        <p className="hint">
+          This provider reads the {manifest.accountIdLabel} from the selected key. Edit the key in the vault to
+          change it.
+        </p>
+      ) : null}
+
       {manifest.id === "keyrig-hosted" ? (
         <p className="hint">
           keyrig pays for this model. The prompt goes to keyrig's Worker, then to Cloudflare. This is the
@@ -195,7 +202,7 @@ export function ProfilePanel({
             onChange={(event) => onBaseUrlChange(event.target.value)}
           />
           {baseUrlCheck?.warning ? (
-            <div className="callout" role={baseUrlCheck.allowed ? undefined : "alert"}>
+            <div className={`callout${baseUrlCheck.allowed ? "" : " callout--danger"}`} role={baseUrlCheck.allowed ? undefined : "alert"}>
               <strong>{baseUrlCheck.allowed ? "Custom endpoint." : "Blocked endpoint."}</strong>{" "}
               {baseUrlCheck.warning}
             </div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { accountStorage } from "@keyrig/core";
 import type { StorageLike } from "@keyrig/shared";
-import type { ArenaRun, UIMessage } from "../../lib/types";
+import type { ArenaRun, UIMessage } from "../../lib/uiTypes";
 import {
   atThreadCap,
   createThread,

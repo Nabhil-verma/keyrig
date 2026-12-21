@@ -1,6 +1,10 @@
 {
   "name": "keyrig",
+<<<<<<< HEAD
   "version": "0.0.105",
+=======
+  "version": "0.0.103",
+>>>>>>> feat/themes
   "private": true,
   "license": "MIT",
   "description": "keyrig — a BYOK AI harness. One key connects to many models.",

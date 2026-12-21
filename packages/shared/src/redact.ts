@@ -31,8 +31,11 @@ export const PROVIDER_KEY_PREFIXES: readonly ProviderKeyPrefix[] = [
   { provider: "openai", prefix: "sk-svcacct-", minLength: 20 },
   { provider: "openai", prefix: "sk-admin-", minLength: 20 },
   { provider: "openrouter", prefix: "sk-or-v1-", minLength: 20 },
+  { provider: "google", prefix: "AIza", minLength: 35 },
+  { provider: "deepseek", prefix: "sk-", minLength: 20 },
   { provider: "openai", prefix: "sk-", minLength: 20 },
   { provider: "groq", prefix: "gsk_", minLength: 20 },
+  { provider: "freellmapi", prefix: "freellmapi-", minLength: 20 },
   { provider: "xai", prefix: "xai-", minLength: 20 },
   { provider: "perplexity", prefix: "pplx-", minLength: 20 },
 ];
@@ -77,12 +80,13 @@ function maskRegistered(text: string, secrets: Iterable<string> | undefined): st
   if (!secrets) {
     return text;
   }
-  let output = text;
-  for (const secret of secrets) {
+  const ordered = [...secrets]
     // Only mask values long enough to be a credential. This stops a mask of "a".
-    if (typeof secret !== "string" || secret.length < 6) {
-      continue;
-    }
+    .filter((secret): secret is string => typeof secret === "string" && secret.length >= 6)
+    // A long secret that holds a short one must go first, or a fragment stays.
+    .sort((left, right) => right.length - left.length);
+  let output = text;
+  for (const secret of ordered) {
     output = output.split(secret).join(REPLACEMENT);
   }
   return output;
@@ -150,6 +154,8 @@ export function maskSecret(secret: string, visible = 4): string {
   if (text.length === 0) {
     return "";
   }
-  const tail = text.slice(-Math.max(visible, 0));
+  // A zero, negative, NaN or large count must never show the whole secret.
+  const count = Number.isFinite(visible) ? Math.min(Math.max(Math.floor(visible), 0), 4) : 4;
+  const tail = count === 0 ? "" : text.slice(-count);
   return `\u2026${tail}`;
 }

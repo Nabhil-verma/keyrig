@@ -77,7 +77,7 @@ export function ToolsSection() {
                 <p>{tool.description}</p>
               </div>
               <div className="settings-item-actions">
-                <span className={`chip ${tool.risk === "read" ? "chip--plain" : "chip--amber"}`}>
+                <span className={`chip ${tool.risk === "read" ? "chip--plain" : "chip--warn"}`}>
                   {RISK_LABELS[tool.risk]}
                 </span>
                 <button

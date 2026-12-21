@@ -1,6 +1,6 @@
 import type { AgentEvent, KeyrigScene } from "@keyrig/core";
 import { createId, readStoredDocument, writeStoredDocument, type StorageLike } from "@keyrig/shared";
-import type { ArenaResult, ArenaRun, UIMessage } from "../lib/types";
+import type { ArenaResult, ArenaRun, UIMessage } from "../lib/uiTypes";
 
 /**
  * AR-03 and AR-06: the saved chats of one account.
@@ -111,6 +111,10 @@ function readArenaResult(value: unknown): ArenaResult | null {
     inputTokens: numberOrNull(value.inputTokens) ?? 0,
     outputTokens: numberOrNull(value.outputTokens) ?? 0,
   };
+  const prompt = stringOrNull(value.prompt);
+  if (prompt !== null) {
+    result.prompt = prompt;
+  }
   const cachedTokens = numberOrNull(value.cachedTokens);
   if (cachedTokens !== null) {
     result.cachedTokens = cachedTokens;

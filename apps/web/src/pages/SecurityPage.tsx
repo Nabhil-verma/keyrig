@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { SiteFooter, SiteHeader } from "../app/SiteChrome";
 import { Link } from "../app/router";
 import { fadeUp, stagger } from "../lib/motion";
+import { useReducedMotionPreference } from "../stores/settings";
 import { Icon } from "../components/ui/Icon";
 
 const PRINCIPLES = [
@@ -40,13 +41,14 @@ const VAULT_POINTS = [
 ];
 
 function ShieldDrawing() {
+  const reduce = useReducedMotionPreference();
   return (
     <motion.svg
       className="shield-drawing"
       viewBox="0 0 120 140"
       aria-hidden="true"
-      initial="hidden"
-      animate="show"
+      initial={reduce ? false : "hidden"}
+      animate={reduce ? false : "show"}
     >
       <motion.path
         d="M60 8 104 24v38c0 30-19 54-44 66C35 116 16 92 16 62V24L60 8Z"

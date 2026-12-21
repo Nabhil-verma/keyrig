@@ -1,7 +1,7 @@
 import { redact } from "@keyrig/shared";
 import { formatUsd } from "@keyrig/providers";
 import type { StoredThread } from "../stores/threads";
-import type { UIMessage } from "./types";
+import type { UIMessage } from "./uiTypes";
 
 /**
  * One saved chat as Markdown. The export holds what the user saw: the prompt,
@@ -77,13 +77,21 @@ export function fileSafeName(text: string): string {
   return cleaned.length > 0 ? cleaned : "keyrig-thread";
 }
 
-/** Save text as a file in this browser. Nothing leaves the device. */
-export function downloadText(filename: string, text: string, mime = "text/markdown"): void {
-  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+/** Save a blob in this browser. Nothing leaves the device. */
+export function saveBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  link.rel = "noopener";
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  // Some browsers start the download after the click returns. Keep the URL alive.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+/** Save text as a file in this browser. Nothing leaves the device. */
+export function downloadText(filename: string, text: string, mime = "text/markdown"): void {
+  saveBlob(filename, new Blob([text], { type: `${mime};charset=utf-8` }));
 }

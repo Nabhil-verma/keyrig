@@ -106,11 +106,12 @@ function ConnectorRow({ connector, onChanged }: { connector: Connector; onChange
               Allowed
             </span>
           ) : (
-            <span className="chip chip--amber">No consent</span>
+            <span className="chip chip--warn">No consent</span>
           )}
           <button
             type="button"
             className="btn btn--quiet btn--sm"
+            data-fx="off"
             onClick={() => {
               removeConnector(connector.id);
               onChanged();
@@ -282,7 +283,7 @@ export function ConnectorsSection() {
       </div>
 
       {url.trim().length > 0 && check.message ? (
-        <div className="callout" role={check.allowed ? undefined : "alert"}>
+        <div className={`callout${check.allowed ? "" : " callout--danger"}`} role={check.allowed ? undefined : "alert"}>
           <strong>{check.allowed ? "Local endpoint." : "Blocked endpoint."}</strong> {check.message}
         </div>
       ) : null}

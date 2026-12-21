@@ -36,6 +36,13 @@ export interface ProviderManifest {
   docsUrl: string;
   /** True for a provider that a user can point at a custom URL (PV-05). */
   supportsCustomBaseUrl: boolean;
+  /**
+   * A provider whose base URL includes a per-key account id. The key record
+   * holds the id in `projectId`. Cloudflare uses this.
+   */
+  accountIdLabel?: string;
+  /** The URL template for an account id. The text `{accountId}` is replaced. */
+  accountIdBaseUrl?: string;
   /** The key of the pricing source. "models.dev" means the model catalog. */
   priceSource: string;
   /** PV-02: the wire field for the output limit. The value is a provider quirk. */
@@ -57,6 +64,21 @@ export function getManifest(
 /** KS-08: the standard environment variable for a provider. */
 export function envVarFor(manifest: ProviderManifest): string | undefined {
   return manifest.envVars[0];
+}
+
+/** Build the base URL for a provider that needs a per-key account id. */
+export function baseUrlForAccount(
+  manifest: Pick<ProviderManifest, "accountIdBaseUrl">,
+  accountId: string | undefined,
+): string | undefined {
+  if (manifest.accountIdBaseUrl === undefined) {
+    return undefined;
+  }
+  const id = accountId?.trim() ?? "";
+  if (id.length === 0) {
+    return undefined;
+  }
+  return manifest.accountIdBaseUrl.replace("{accountId}", encodeURIComponent(id));
 }
 
 /**

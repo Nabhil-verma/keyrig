@@ -12,6 +12,9 @@ export interface UsageEvent {
   model: string;
   keyId: string;
   keyLabel: string;
+  /** Set when a super key routed this call. */
+  poolId?: string;
+  poolLabel?: string;
   inputTokens: number;
   outputTokens: number;
   cachedTokens?: number;

@@ -12,7 +12,11 @@
 // /api/backend/* is the optional backend for accounts, roles, the marketplace
 // and feature requests (D-07). It refuses every call without a database
 // binding, so local mode and the hosted model do not depend on it.
+//
+// /api/github/* relays the two GitHub device-flow calls. GitHub sends no CORS
+// headers on those endpoints, so the browser cannot read the answers (D-24).
 import { backendRoute } from "./backend.mjs";
+import { githubRelayRoute } from "./githubRelay.mjs";
 import {
   MAX_BODY_CHARS,
   bodyProblem,
@@ -179,35 +183,54 @@ async function hostedChat(request, env, userId) {
       key,
     );
 
-  let rows;
-  try {
-    rows = await env.DB.batch([dayRow("user", userId), dayRow("address", address), dayRow("site", "all")]);
-  } catch {
-    return problem(503, "no_database", NOT_SET_UP);
-  }
-
-  const scope = exceededScope({
-    user: countOf(rows[0]),
-    address: countOf(rows[1]),
-    site: countOf(rows[2]),
-  });
-  if (scope !== null) {
-    const message =
-      scope === "site"
-        ? "The hosted model reached its limit for today. Use your own key, or come back tomorrow."
-        : "You reached the hosted limit for today. Use your own key, or come back tomorrow.";
-    return problem(429, "hosted_limit", message, { "retry-after": String(secondsUntilReset()) });
-  }
-
   // Count the call before it runs. A slow stream cannot outrun the counter.
   const bump = (itemScope, key) =>
     env.DB.prepare(
       "INSERT INTO hosted_usage (day, scope, key, calls) VALUES (?, ?, ?, 1) ON CONFLICT(day, scope, key) DO UPDATE SET calls = calls + 1",
     ).bind(day, itemScope, key);
+  const unbump = (itemScope, key) =>
+    env.DB.prepare(
+      "UPDATE hosted_usage SET calls = CASE WHEN calls > 0 THEN calls - 1 ELSE 0 END WHERE day = ? AND scope = ? AND key = ?",
+    ).bind(day, itemScope, key);
+  const scopes = [
+    ["user", userId],
+    ["address", address],
+    ["site", "all"],
+  ];
+  const refund = async () => {
+    try {
+      await env.DB.batch(scopes.map(([itemScope, key]) => unbump(itemScope, key)));
+    } catch {
+      // A high count is safe. A lost count is not.
+    }
+  };
   try {
-    await env.DB.batch([bump("user", userId), bump("address", address), bump("site", "all")]);
+    await env.DB.batch(scopes.map(([itemScope, key]) => bump(itemScope, key)));
   } catch {
     return problem(503, "no_database", NOT_SET_UP);
+  }
+
+  let rows;
+  try {
+    rows = await env.DB.batch(scopes.map(([itemScope, key]) => dayRow(itemScope, key)));
+  } catch {
+    await refund();
+    return problem(503, "no_database", NOT_SET_UP);
+  }
+
+  // The bump already added this call. Compare the count before it.
+  const scope = exceededScope({
+    user: Math.max(0, countOf(rows[0]) - 1),
+    address: Math.max(0, countOf(rows[1]) - 1),
+    site: Math.max(0, countOf(rows[2]) - 1),
+  });
+  if (scope !== null) {
+    await refund();
+    const message =
+      scope === "site"
+        ? "The hosted model reached its limit for today. Use your own key, or come back tomorrow."
+        : "You reached the hosted limit for today. Use your own key, or come back tomorrow.";
+    return problem(429, "hosted_limit", message, { "retry-after": String(secondsUntilReset()) });
   }
 
   const target = `${UPSTREAM}/${env.CF_ACCOUNT_ID}/ai/v1/chat/completions`;
@@ -224,10 +247,13 @@ async function hostedChat(request, env, userId) {
       signal: request.signal,
     });
   } catch {
+    await refund();
     return problem(502, "hosted_unreachable", "keyrig could not reach the hosted model. Try again.");
   }
 
   if (!response.ok) {
+    // A failed upstream call did not use the model. Give the call back.
+    await refund();
     // Never pass the upstream body on: it can name the account, not the caller.
     if (response.status === 401 || response.status === 403) {
       return problem(502, "hosted_auth", "The hosted model is not configured correctly on this site.");
@@ -247,6 +273,7 @@ async function hostedChat(request, env, userId) {
   }
 
   if (!response.body) {
+    await refund();
     return problem(502, "hosted_empty", "The hosted model sent no answer. Try again.");
   }
 
@@ -295,6 +322,9 @@ export default {
       url.pathname === "/api/ai/v1/chat/completions"
     ) {
       return hostedRoute(request, env, url.pathname);
+    }
+    if (url.pathname === "/api/github" || url.pathname.startsWith("/api/github/")) {
+      return githubRelayRoute(request, env);
     }
     if (url.pathname === "/api/backend" || url.pathname.startsWith("/api/backend/")) {
       return backendRoute(request, env, url.pathname);

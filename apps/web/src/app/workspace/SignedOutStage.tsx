@@ -1,8 +1,8 @@
 import { useState, type ComponentProps } from "react";
 import { AuthPanel } from "../../components/AuthPanel";
-import { VaultScene } from "../../components/VaultScene";
+import { VaultScene } from "../../components/scene/VaultScene";
 import { Icon } from "../../components/ui/Icon";
-import { browserStorage } from "../../lib/storage";
+import { browserStorage } from "../../lib/browserStorage";
 import { markVaultSceneSkipped, readVaultSceneSkipped } from "../../lib/vaultScene";
 import { SiteFooter, SiteHeader } from "../SiteChrome";
 

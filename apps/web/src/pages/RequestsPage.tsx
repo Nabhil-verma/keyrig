@@ -10,7 +10,7 @@ import {
   type FeatureRequestRow,
   type RequestStatus,
 } from "../services/backendClient";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 import {
   addLocalRequest,
   readLocalRequests,
@@ -218,7 +218,7 @@ export function RequestsPage() {
           <h2 id="request-form-title">Send one request</h2>
           {mode === "remote" && me === null ? (
             <p className="hint">
-              <Link to="/settings" className="text-link">
+              <Link to="/app/settings" className="text-link">
                 Sign in with the shared account
               </Link>{" "}
               to send a request or vote.

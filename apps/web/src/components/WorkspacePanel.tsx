@@ -55,6 +55,7 @@ export function WorkspacePanel({
                 type="button"
                 className="btn btn--quiet btn--sm"
                 aria-label={`Delete ${file.path}`}
+                data-fx="off"
                 onClick={() => onRemove(file.path)}
               >
                 <Icon name="trash" size={12} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, normalizeSettings } from "./settings";
+import { DEFAULT_SETTINGS, isEffectOn, mergeSettings, normalizeSettings, resolveTheme } from "./settings";
 
 describe("the settings keep only known values", () => {
   it("returns the defaults for an empty record", () => {
@@ -17,6 +17,9 @@ describe("the settings keep only known values", () => {
     });
     expect(settings).toEqual({
       theme: "system",
+      palette: "obsidian",
+      cursorFx: "on",
+      clickFx: "on",
       motion: "reduced",
       density: "compact",
       accent: "#3dd6c6",
@@ -76,5 +79,110 @@ describe("the settings keep only known values", () => {
     expect(normalizeSettings({ dailyBudgetUsd: 5 }).dailyBudgetUsd).toBe(5);
     expect(normalizeSettings({ dailyBudgetUsd: 0 }).dailyBudgetUsd).toBeNull();
     expect(normalizeSettings({ dailyBudgetUsd: Number.NaN }).dailyBudgetUsd).toBeNull();
+  });
+});
+
+describe("AR-03 the palette and effect fields keep safe values", () => {
+  it("AR-03 an old settings record loads and keeps the old values", () => {
+    const settings = normalizeSettings({
+      theme: "light",
+      motion: "reduced",
+      density: "compact",
+      accent: "#3dd6c6",
+      accentContrast: "high",
+      fontSize: "large",
+      layoutWidth: "wide",
+      displayName: "Alex",
+      rememberRoute: false,
+      autoLockMinutes: null,
+      lockOnHiddenMinutes: 30,
+      instructions: "be brief",
+      dailyBudgetUsd: 5,
+      disabledProviders: ["openai"],
+    });
+    expect(settings.theme).toBe("light");
+    expect(settings.motion).toBe("reduced");
+    expect(settings.density).toBe("compact");
+    expect(settings.accent).toBe("#3dd6c6");
+    expect(settings.accentContrast).toBe("high");
+    expect(settings.fontSize).toBe("large");
+    expect(settings.layoutWidth).toBe("wide");
+    expect(settings.displayName).toBe("Alex");
+    expect(settings.rememberRoute).toBe(false);
+    expect(settings.autoLockMinutes).toBeNull();
+    expect(settings.lockOnHiddenMinutes).toBe(30);
+    expect(settings.instructions).toBe("be brief");
+    expect(settings.dailyBudgetUsd).toBe(5);
+    expect(settings.disabledProviders).toEqual(["openai"]);
+    expect(settings.palette).toBe("obsidian");
+    expect(settings.cursorFx).toBe("on");
+    expect(settings.clickFx).toBe("on");
+  });
+
+  it("AR-03 unknown palette and effect values use the defaults", () => {
+    const settings = normalizeSettings({
+      palette: "neon" as never,
+      cursorFx: "maybe" as never,
+      clickFx: "yes" as never,
+    });
+    expect(settings.palette).toBe("obsidian");
+    expect(settings.cursorFx).toBe("on");
+    expect(settings.clickFx).toBe("on");
+    expect(normalizeSettings({ palette: "tide", cursorFx: "off", clickFx: "off" })).toMatchObject({
+      palette: "tide",
+      cursorFx: "off",
+      clickFx: "off",
+    });
+  });
+
+  it("AR-03 selecting Legacy keeps the effect settings", () => {
+    const before = { ...DEFAULT_SETTINGS, palette: "aurum" as const, cursorFx: "on" as const, clickFx: "on" as const };
+    const legacy = mergeSettings(before, { palette: "legacy" });
+    expect(legacy.palette).toBe("legacy");
+    expect(legacy.cursorFx).toBe("on");
+    expect(legacy.clickFx).toBe("on");
+  });
+
+  it("AR-03 leaving Legacy restores the stored effect settings", () => {
+    const legacy = mergeSettings(DEFAULT_SETTINGS, { palette: "legacy" });
+    const left = mergeSettings(legacy, { palette: "tide" });
+    expect(left.palette).toBe("tide");
+    expect(left.cursorFx).toBe("on");
+    expect(left.clickFx).toBe("on");
+    const off = mergeSettings({ ...DEFAULT_SETTINGS, cursorFx: "off", clickFx: "off" }, { palette: "legacy" });
+    const stillOff = mergeSettings(off, { palette: "obsidian" });
+    expect(stillOff.cursorFx).toBe("off");
+    expect(stillOff.clickFx).toBe("off");
+  });
+
+  it("AR-03 Legacy shows the effects as off and keeps the stored value for other themes", () => {
+    const on = { ...DEFAULT_SETTINGS, palette: "aurum" as const, cursorFx: "on" as const, clickFx: "on" as const };
+    expect(isEffectOn(on, "cursor")).toBe(true);
+    expect(isEffectOn(on, "click")).toBe(true);
+    expect(isEffectOn({ ...on, palette: "legacy" }, "cursor")).toBe(false);
+    expect(isEffectOn({ ...on, palette: "legacy" }, "click")).toBe(false);
+    const off = { ...on, cursorFx: "off" as const, clickFx: "off" as const };
+    expect(isEffectOn(off, "cursor")).toBe(false);
+    expect(isEffectOn({ ...off, palette: "legacy" }, "click")).toBe(false);
+  });
+
+  it("AR-03 reset returns the palette and the effects to the defaults", () => {
+    const custom = {
+      ...DEFAULT_SETTINGS,
+      palette: "rosewood" as const,
+      cursorFx: "off" as const,
+      clickFx: "off" as const,
+      theme: "light" as const,
+    };
+    expect(mergeSettings(custom, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("AR-03 a dark-only palette shows dark and keeps the saved Mode", () => {
+    expect(resolveTheme("aurum", "light", "light")).toBe("dark");
+    expect(resolveTheme("obsidian", "system", "light")).toBe("light");
+    expect(resolveTheme("obsidian", "system", "dark")).toBe("dark");
+    const settings = normalizeSettings({ palette: "ember", theme: "light" });
+    expect(settings.theme).toBe("light");
+    expect(settings.palette).toBe("ember");
   });
 });
