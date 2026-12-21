@@ -16,4 +16,5 @@ export * from "./identity/rbac";
 export * from "./chat/scene";
 export * from "./agent/tools";
 export * from "./chat/usage";
+export * from "./keys/superKey";
 export * from "./keys/vault";

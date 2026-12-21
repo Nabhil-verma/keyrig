@@ -47,39 +47,27 @@ export const SIGN_IN_LOCK_MS = 15 * 60_000;
 export const SIGN_IN_MAX_NAME_FAILURES = 5;
 export const SIGN_IN_MAX_ADDRESS_FAILURES = 20;
 
-const signInFailures = new Map();
-
-/** Test-only: a suite starts with no counters from an earlier test. */
+/** Test-only. The counters live in the store, so a new store starts clean. */
 export function resetSignInLimits() {
-  signInFailures.clear();
+  // No module state to clear.
 }
 
-function failureBucket(key, now) {
-  const entry = signInFailures.get(key);
-  if (!entry || now - entry.firstAt > SIGN_IN_WINDOW_MS) {
-    return { count: 0, firstAt: now, lockedUntil: 0 };
-  }
-  return entry;
+function lockedSeconds(entry, now) {
+  return entry && entry.locked_until > now ? Math.ceil((entry.locked_until - now) / 1000) : 0;
 }
 
-function lockedSeconds(key, now) {
-  const entry = signInFailures.get(key);
-  return entry && entry.lockedUntil > now ? Math.ceil((entry.lockedUntil - now) / 1000) : 0;
+async function addFailure(store, key, now, maximum) {
+  await store.recordSignInFailure({
+    key,
+    now,
+    windowMs: SIGN_IN_WINDOW_MS,
+    maximum,
+    lockMs: SIGN_IN_LOCK_MS,
+  });
 }
 
-function addFailure(key, now, maximum) {
-  const entry = failureBucket(key, now);
-  entry.count += 1;
-  if (entry.count >= maximum) {
-    entry.lockedUntil = now + SIGN_IN_LOCK_MS;
-  }
-  signInFailures.set(key, entry);
-}
-
-function clearFailures(keys) {
-  for (const key of keys) {
-    signInFailures.delete(key);
-  }
+async function clearFailures(store, keys) {
+  await store.clearSignInFailures(keys);
 }
 
 /** B7: one spelling for a name. The row and the lookup use this form. */
@@ -568,7 +556,9 @@ async function accountRoute(request, env, store, url) {
     const now = Date.now();
     const address = request.headers.get("cf-connecting-ip") ?? "unknown";
     const keys = [`name:${username}`, `address:${address}`];
-    const wait = Math.max(lockedSeconds(keys[0], now), lockedSeconds(keys[1], now));
+    const nameEntry = await store.readSignInFailure(keys[0]);
+    const addressEntry = await store.readSignInFailure(keys[1]);
+    const wait = Math.max(lockedSeconds(nameEntry, now), lockedSeconds(addressEntry, now));
     if (wait > 0) {
       return problem(429, "sign_in_locked", "Too many sign-in attempts. Wait, then try again.", {
         "retry-after": String(wait),
@@ -581,11 +571,11 @@ async function accountRoute(request, env, store, url) {
       await hashPassword(password);
     }
     if (!accepted) {
-      addFailure(keys[0], now, SIGN_IN_MAX_NAME_FAILURES);
-      addFailure(keys[1], now, SIGN_IN_MAX_ADDRESS_FAILURES);
+      await addFailure(store, keys[0], now, SIGN_IN_MAX_NAME_FAILURES);
+      await addFailure(store, keys[1], now, SIGN_IN_MAX_ADDRESS_FAILURES);
       return problem(403, "account_refused", REFUSED);
     }
-    clearFailures(keys);
+    await clearFailures(store, keys);
   }
 
   const session = await issueSession(saltOf(env));
@@ -830,7 +820,30 @@ async function rolesRoute(request, env, store) {
 }
 
 /** The routes. The store holds the statements, so a test needs no database. */
+/**
+ * D-07: a browser mutation must come from this origin. A request with no
+ * Origin header is a non-browser client, so the check does not block it.
+ */
+export function isForeignOrigin(request) {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return false;
+  }
+  const origin = request.headers.get("origin");
+  if (origin === null || origin.length === 0) {
+    return false;
+  }
+  try {
+    return new URL(origin).origin !== new URL(request.url).origin;
+  } catch {
+    return true;
+  }
+}
+
 export async function routeWithStore(request, env, pathname, store) {
+  if (isForeignOrigin(request)) {
+    return problem(403, "origin_forbidden", "keyrig refuses a mutation from another origin.");
+  }
   const url = new URL(request.url);
   switch (pathname) {
     case "/api/backend/account":
@@ -864,7 +877,9 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS backend_request_meta (request_id TEXT PRIMARY KEY, status TEXT NOT NULL, status_reason TEXT NOT NULL, duplicate_of TEXT)",
   "CREATE TABLE IF NOT EXISTS backend_request_votes (username TEXT NOT NULL, request_id TEXT NOT NULL, up INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (username, request_id))",
   "CREATE TABLE IF NOT EXISTS backend_votes (username TEXT NOT NULL, tool_id TEXT NOT NULL, up INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (username, tool_id))",
+  "CREATE TABLE IF NOT EXISTS backend_sign_in (key TEXT PRIMARY KEY, count INTEGER NOT NULL, first_at INTEGER NOT NULL, locked_until INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS backend_accounts_created ON backend_accounts(created_at)",
+  "CREATE INDEX IF NOT EXISTS backend_sign_in_first ON backend_sign_in(first_at)",
   "CREATE INDEX IF NOT EXISTS backend_sessions_expires ON backend_sessions(expires)",
   "CREATE INDEX IF NOT EXISTS backend_tools_created ON backend_tools(created_at DESC)",
   "CREATE INDEX IF NOT EXISTS backend_requests_created ON backend_requests(created_at DESC)",
@@ -961,6 +976,26 @@ export function d1Store(db) {
     sessionOwner: async (id, now) =>
       (await first("SELECT username FROM backend_sessions WHERE id = ? AND expires > ?", id, now))?.username ??
       null,
+    readSignInFailure: (key) =>
+      first("SELECT key, count, first_at, locked_until FROM backend_sign_in WHERE key = ?", key),
+    recordSignInFailure: async ({ key, now, windowMs, maximum, lockMs }) => {
+      await ensureSchema();
+      await db.batch([
+        db.prepare("DELETE FROM backend_sign_in WHERE ? - first_at > ?").bind(now, windowMs),
+        db
+          .prepare(
+            "INSERT INTO backend_sign_in (key, count, first_at, locked_until) VALUES (?, 1, ?, 0) ON CONFLICT(key) DO UPDATE SET count = count + 1, locked_until = CASE WHEN count + 1 >= ? THEN ? ELSE locked_until END",
+          )
+          .bind(key, now, maximum, now + lockMs),
+      ]);
+    },
+    clearSignInFailures: async (keys) => {
+      await ensureSchema();
+      if (keys.length === 0) {
+        return;
+      }
+      await db.batch(keys.map((key) => db.prepare("DELETE FROM backend_sign_in WHERE key = ?").bind(key)));
+    },
     listTools: (limit) =>
       all(
         "SELECT t.id, t.name, t.publisher, t.risk, t.description, t.created_at, d.definition, d.permissions, d.version, d.tags FROM backend_tools t LEFT JOIN backend_tool_data d ON d.tool_id = t.id ORDER BY t.created_at DESC LIMIT ?",

@@ -1,7 +1,13 @@
 import { PROVIDER_KEY_PREFIXES } from "@keyrig/shared";
 import { describe, expect, it } from "vitest";
 import { BUILTIN_MANIFESTS } from "../manifests/builtins";
-import { checkBaseUrl, envVarFor, joinUrl } from "../manifests/manifest";
+import {
+  baseUrlForAccount,
+  checkBaseUrl,
+  envVarFor,
+  joinUrl,
+  type ProviderManifest,
+} from "../manifests/manifest";
 
 describe("PV-02 provider manifests", () => {
   it("has every required field and a unique id", () => {
@@ -41,7 +47,36 @@ describe("PV-02 provider manifests", () => {
 
   it("has the three day-one providers and the local types", () => {
     const ids = BUILTIN_MANIFESTS.map((manifest) => manifest.id);
-    expect(ids).toEqual(expect.arrayContaining(["openai", "anthropic", "ollama", "lmstudio", "openai-compatible"]));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "openai",
+        "anthropic",
+        "ollama",
+        "lmstudio",
+        "openai-compatible",
+        "groq",
+        "xai",
+        "google",
+        "deepseek",
+        "openrouter",
+        "cloudflare-workers-ai",
+        "kilo",
+        "freellmapi",
+        "keyrig-pool",
+      ]),
+    );
+  });
+
+  it("adds the native super key as a local route marker", () => {
+    const pool = BUILTIN_MANIFESTS.find((manifest) => manifest.id === "keyrig-pool");
+    expect(pool).toBeDefined();
+    expect(pool?.displayName).toBe("keyrig super key");
+    expect(pool?.authType).toBe("api-key");
+    expect(pool?.defaultModel).toBe("auto");
+    expect(pool?.wireFormat).toBe("openai-chat");
+    expect(pool?.baseUrl).toBe("keyrig://pool");
+    expect(pool?.supportsCustomBaseUrl).toBe(false);
+    expect(pool?.keyPrefixes).toEqual([]);
   });
 
   it("adds keyrig hosted as a provider that needs no key", () => {
@@ -53,6 +88,66 @@ describe("PV-02 provider manifests", () => {
     expect(hosted?.abilities.modelList).toBe(true);
     expect(hosted?.supportsCustomBaseUrl).toBe(false);
     expect(checkBaseUrl(hosted?.baseUrl ?? "").allowed).toBe(true);
+  });
+
+  it("adds the seven BYOK providers with their current base URLs", () => {
+    const expected: Record<string, string> = {
+      groq: "https://api.groq.com/openai/v1",
+      xai: "https://api.x.ai/v1",
+      google: "https://generativelanguage.googleapis.com/v1beta/openai",
+      deepseek: "https://api.deepseek.com",
+      openrouter: "https://openrouter.ai/api/v1",
+      "cloudflare-workers-ai": "https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1",
+      kilo: "https://ai-gateway.kilo.ai/api/v1",
+    };
+    for (const [id, baseUrl] of Object.entries(expected)) {
+      const manifest = BUILTIN_MANIFESTS.find((entry) => entry.id === id);
+      expect(manifest, id).toBeDefined();
+      expect(manifest?.authType, id).toBe("api-key");
+      expect(manifest?.wireFormat, id).toBe("openai-chat");
+      expect(manifest?.baseUrl, id).toBe(baseUrl);
+      expect(manifest?.abilities.modelList, id).toBe(true);
+    }
+  });
+
+  it("names the known key prefix for each new provider", () => {
+    const expected: Record<string, string> = {
+      groq: "gsk_",
+      xai: "xai-",
+      google: "AIza",
+      deepseek: "sk-",
+      openrouter: "sk-or-v1-",
+    };
+    for (const [id, prefix] of Object.entries(expected)) {
+      const manifest = BUILTIN_MANIFESTS.find((entry) => entry.id === id);
+      expect(manifest?.keyPrefixes, id).toContain(prefix);
+    }
+  });
+
+  it("builds the Cloudflare account URL from the key account id", () => {
+    const cloudflare = BUILTIN_MANIFESTS.find(
+      (entry) => entry.id === "cloudflare-workers-ai",
+    ) as ProviderManifest;
+    const openai = BUILTIN_MANIFESTS.find((entry) => entry.id === "openai") as ProviderManifest;
+    expect(baseUrlForAccount(cloudflare, "abc123")).toBe(
+      "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1",
+    );
+    expect(baseUrlForAccount(cloudflare, "  ")).toBeUndefined();
+    expect(baseUrlForAccount(openai, "abc123")).toBeUndefined();
+  });
+
+  it("adds FreeLLMAPI as a local OpenAI-compatible provider", () => {
+    const freellmapi = BUILTIN_MANIFESTS.find((manifest) => manifest.id === "freellmapi");
+    expect(freellmapi).toBeDefined();
+    expect(freellmapi?.displayName).toBe("FreeLLMAPI");
+    expect(freellmapi?.authType).toBe("api-key");
+    expect(freellmapi?.baseUrl).toBe("http://127.0.0.1:3001/v1");
+    expect(freellmapi?.defaultModel).toBe("auto");
+    expect(freellmapi?.wireFormat).toBe("openai-chat");
+    expect(freellmapi?.supportsCustomBaseUrl).toBe(true);
+    expect(freellmapi?.keyPrefixes).toContain("freellmapi-");
+    expect(freellmapi && envVarFor(freellmapi)).toBe("FREELLMAPI_API_KEY");
+    expect(freellmapi?.networkHint).toMatch(/DASHBOARD_ORIGINS/);
   });
 
   it("adds Freebuff as an OpenAI-compatible hosted provider", () => {

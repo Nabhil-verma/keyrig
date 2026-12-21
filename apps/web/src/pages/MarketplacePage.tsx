@@ -15,7 +15,7 @@ import {
   publishToolProblem,
   publishedFromTool,
 } from "../lib/marketplace";
-import { getToolRegistry } from "../stores/toolRegistry";
+import { getToolRegistry } from "../stores/toolStore";
 
 const OK = { acknowledged: true } as const;
 
@@ -31,7 +31,7 @@ function PermissionChips({ permissions }: { permissions: ToolPermission[] }) {
       {permissions.map((permission) => (
         <span
           key={permission}
-          className={`chip ${permission === "none" ? "chip--plain" : "chip--amber"}`}
+          className={`chip ${permission === "none" ? "chip--plain" : "chip--warn"}`}
         >
           {PERMISSION_LABELS[permission]}
         </span>
@@ -39,7 +39,7 @@ function PermissionChips({ permissions }: { permissions: ToolPermission[] }) {
       {permissions
         .filter((permission) => PERMISSION_DATA_LABELS[permission] === "Can send data out")
         .map((permission) => (
-          <span key={`${permission}-data`} className="chip chip--amber">
+          <span key={`${permission}-data`} className="chip chip--warn">
             {PERMISSION_DATA_LABELS[permission]}
           </span>
         ))}
@@ -272,7 +272,7 @@ export function MarketplacePage() {
                   <Icon name="globe" size={12} />
                   {busy ? "Publishing…" : "Publish the tool"}
                 </button>
-                <Link to="/settings" className="btn btn--quiet btn--sm">
+                <Link to="/app/settings" className="btn btn--quiet btn--sm">
                   Manage local tools
                 </Link>
               </div>

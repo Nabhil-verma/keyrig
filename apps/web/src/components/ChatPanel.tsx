@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { motion } from "framer-motion";
 import type { AgentApprovalRequest } from "@keyrig/core";
 import { formatUsd } from "@keyrig/providers";
 import { ApprovalCard } from "./ApprovalDialog";
 import { ErrorCard } from "./ErrorCard";
-import { SceneView } from "./SceneView";
+import { SceneView } from "./scene/SceneView";
 import { ToolTrace } from "./ToolTrace";
 import { applyToken, findToken } from "../lib/composerTokens";
 import { takePendingPrompt, USE_PROMPT_EVENT } from "../lib/pendingPrompt";
 import { listSkills } from "../stores/skills";
-import type { UIMessage } from "../lib/types";
+import type { UIMessage } from "../lib/uiTypes";
 import { BrandMark } from "./ui/BrandMark";
 import { Icon } from "./ui/Icon";
 import type { WorkspaceFile } from "../stores/workspace";
@@ -19,6 +19,8 @@ interface ChatPanelProps {
   streaming: boolean;
   canSend: boolean;
   blockReason: string | null;
+  /** The fix for a blocked save: the user frees storage, then tries again. */
+  onRetryBlock?: () => void;
   onSend: (text: string) => void;
   onStop: () => void;
   onErrorAction: (action: string, message: UIMessage) => void;
@@ -56,14 +58,11 @@ function priceText(message: UIMessage): string | null {
 }
 
 /** The list under the composer for the open `/` skill or `@` file token. */
-function menuOptions(token: ReturnType<typeof findToken>, files: WorkspaceFile[]): MenuOption[] {
-  if (token === null) {
-    return [];
-  }
-  const query = token.query.toLowerCase();
-  if (token.kind === "skill") {
+function menuOptions(kind: "skill" | "file", query: string, files: WorkspaceFile[]): MenuOption[] {
+  const needle = query.toLowerCase();
+  if (kind === "skill") {
     return listSkills()
-      .filter((skill) => skill.name.toLowerCase().includes(query) || skill.prompt.toLowerCase().includes(query))
+      .filter((skill) => skill.name.toLowerCase().includes(needle) || skill.prompt.toLowerCase().includes(needle))
       .slice(0, 6)
       .map((skill) => ({
         key: skill.id,
@@ -73,7 +72,7 @@ function menuOptions(token: ReturnType<typeof findToken>, files: WorkspaceFile[]
       }));
   }
   return files
-    .filter((file) => file.path.toLowerCase().includes(query))
+    .filter((file) => file.path.toLowerCase().includes(needle))
     .slice(0, 6)
     .map((file) => ({
       key: file.path,
@@ -82,6 +81,132 @@ function menuOptions(token: ReturnType<typeof findToken>, files: WorkspaceFile[]
       insert: `@${file.path}`,
     }));
 }
+
+/**
+ * One polite announcement when a stream ends. The region is not in the page
+ * while the stream runs, so a token does not mark the chat as live.
+ */
+function AnswerStatus() {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setText("The answer is ready."), 60);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <p className="visually-hidden" role="status" aria-live="polite">
+      {text}
+    </p>
+  );
+}
+
+interface ChatMessageProps {
+  message: UIMessage;
+  /** True only for the answer that is streaming now. */
+  live: boolean;
+  copied: boolean;
+  onCopy: (message: UIMessage) => void;
+  onErrorAction: (action: string, message: UIMessage) => void;
+}
+
+/**
+ * One row of the answer stream. The memo keeps the rows that did not change,
+ * so a stream re-renders one answer for each frame, not the full chat.
+ */
+const ChatMessage = memo(function ChatMessage({ message, live, copied, onCopy, onErrorAction }: ChatMessageProps) {
+  if (message.role === "user") {
+    return (
+      <motion.article
+        className="ws-msg ws-msg--user"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+      >
+        <div className="ws-user-body">{message.display ?? message.content}</div>
+        {message.display !== undefined ? <span className="ws-user-note">with workspace files</span> : null}
+      </motion.article>
+    );
+  }
+
+  return (
+    <motion.article
+      className="ws-msg ws-msg--ai"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.26 }}
+    >
+      <header className="ws-msg-head">
+        <span className="ws-avatar">
+          <BrandMark size={15} />
+        </span>
+        <span className="ws-model">{message.model ?? "model"}</span>
+        {message.keyLabel !== undefined ? (
+          <span className="ws-key">
+            <Icon name="key" size={10} />
+            {message.keyLabel}
+          </span>
+        ) : null}
+      </header>
+
+      {message.tools !== undefined && message.tools.length > 0 ? (
+        <ToolTrace events={message.tools} open={live} />
+      ) : null}
+
+      {message.content.length > 0 ? (
+        <div className="ws-message-body">
+          {message.content}
+          {live ? <span className="stream-caret" aria-hidden="true" /> : null}
+        </div>
+      ) : message.error !== undefined ? null : live ? (
+        <div className="typing" aria-label="The model is answering">
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : null}
+
+      {message.scene !== undefined ? <SceneView scene={message.scene} /> : null}
+
+      {message.error !== undefined ? (
+        <ErrorCard error={message.error} onAction={(action) => onErrorAction(action, message)} />
+      ) : null}
+
+      {message.error === undefined && message.content.length > 0 ? (
+        <footer className="ws-meta">
+          <span>{message.model}</span>
+          <span>{message.keyLabel ?? "key"}</span>
+          {message.inputTokens !== undefined ? (
+            <span>
+              {message.inputTokens.toLocaleString()} in · {(message.outputTokens ?? 0).toLocaleString()} out
+            </span>
+          ) : null}
+          {message.cachedTokens !== undefined && message.cachedTokens > 0 ? (
+            <span>{message.cachedTokens.toLocaleString()} cached</span>
+          ) : null}
+          {message.cacheWriteTokens !== undefined && message.cacheWriteTokens > 0 ? (
+            <span>{message.cacheWriteTokens.toLocaleString()} written</span>
+          ) : null}
+          {priceText(message) !== null ? (
+            <span className={message.pricingKnown ? "" : "ws-meta-warn"}>{priceText(message)}</span>
+          ) : null}
+          {message.stopReason === "partial" ||
+          message.stopReason === "aborted" ||
+          message.stopReason === "limit" ? (
+            <span className="ws-meta-warn">{message.stopReason}</span>
+          ) : null}
+          <button
+            type="button"
+            className="ws-copy"
+            aria-label="Copy this answer"
+            onClick={() => onCopy(message)}
+          >
+            <Icon name={copied ? "check" : "copy"} size={11} />
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </footer>
+      ) : null}
+    </motion.article>
+  );
+});
 
 /**
  * The answer stream and the composer. The composer offers `/` for a saved
@@ -93,6 +218,7 @@ export function ChatPanel({
   streaming,
   canSend,
   blockReason,
+  onRetryBlock,
   onSend,
   onStop,
   onErrorAction,
@@ -109,8 +235,36 @@ export function ChatPanel({
   const [menuIndex, setMenuIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const streamRef = useRef<HTMLDivElement | null>(null);
   const lastId = messages[messages.length - 1]?.id;
+  const [announceReady, setAnnounceReady] = useState(false);
+  const wasStreaming = useRef(false);
+  const messagesRef = useRef(messages);
+  const onErrorActionRef = useRef(onErrorAction);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    onErrorActionRef.current = onErrorAction;
+  }, [onErrorAction]);
+
+  // The live region exists only after a stream, never while tokens arrive.
+  useEffect(() => {
+    if (streaming) {
+      wasStreaming.current = true;
+      setAnnounceReady(false);
+      return;
+    }
+    if (wasStreaming.current) {
+      wasStreaming.current = false;
+      const last = messagesRef.current[messagesRef.current.length - 1];
+      setAnnounceReady(
+        last?.role === "assistant" && last.content.length > 0 && last.error === undefined,
+      );
+    }
+  }, [streaming]);
 
   // A skill fills the prompt. The event covers a chat that is already open.
   useEffect(() => {
@@ -130,15 +284,23 @@ export function ChatPanel({
   }, []);
 
   // A new message scrolls once. A running stream follows on a short timer.
+  // A direct scrollTop write is cheaper than scrollIntoView, which lays out
+  // the full page again on each 250 ms follow during a stream.
   useEffect(() => {
     if (messages.length === 0) {
       return;
     }
-    endRef.current?.scrollIntoView({ block: "end" });
+    const follow = (): void => {
+      const stream = streamRef.current;
+      if (stream !== null) {
+        stream.scrollTop = stream.scrollHeight;
+      }
+    };
+    follow();
     if (!streaming) {
       return;
     }
-    const timer = window.setInterval(() => endRef.current?.scrollIntoView({ block: "end" }), 250);
+    const timer = window.setInterval(follow, 250);
     return () => window.clearInterval(timer);
   }, [messages.length, streaming]);
 
@@ -147,7 +309,13 @@ export function ChatPanel({
   }, [draft]);
 
   const token = findToken(draft, cursor);
-  const options = menuOptions(token, files);
+  const tokenKind = token?.kind;
+  const tokenQuery = token?.query ?? "";
+  // Read the skills when the token changes, not on every stream frame.
+  const options = useMemo(
+    () => (tokenKind === undefined ? [] : menuOptions(tokenKind, tokenQuery, files)),
+    [tokenKind, tokenQuery, files],
+  );
 
   const menuOpen = token !== null && options.length > 0 && !dismissed;
 
@@ -163,7 +331,7 @@ export function ChatPanel({
   };
 
   /** Copy one answer. The button reports the copy for a moment. */
-  const copyAnswer = async (message: UIMessage): Promise<void> => {
+  const copyAnswer = useCallback(async (message: UIMessage): Promise<void> => {
     try {
       await navigator.clipboard.writeText(message.content);
       setCopied(message.id);
@@ -171,7 +339,7 @@ export function ChatPanel({
     } catch {
       setCopied(null);
     }
-  };
+  }, []);
 
   /** CO-01: a rough input estimate for the prompt before the send. */
   const draftTokens = Math.ceil(draft.trim().length / 4);
@@ -220,11 +388,16 @@ export function ChatPanel({
     }
   };
 
-  /** ER-04: "Change the prompt" loads the failed prompt back into the box. */
-  const handleErrorAction = (action: string, message: UIMessage): void => {
+  /**
+   * ER-04: "Change the prompt" loads the failed prompt back into the box.
+   * The refs keep this handler stable, so a stream frame does not re-render
+   * the rows that are no longer changing.
+   */
+  const handleErrorAction = useCallback((action: string, message: UIMessage): void => {
     if (action === "change_prompt") {
-      const index = messages.findIndex((item) => item.id === message.id);
-      const previous = messages.findLast((item, at) => at < index && item.role === "user");
+      const list = messagesRef.current;
+      const index = list.findIndex((item) => item.id === message.id);
+      const previous = list.findLast((item, at) => at < index && item.role === "user");
       if (previous !== undefined) {
         const text = previous.display ?? previous.content;
         setDraft(text);
@@ -232,12 +405,13 @@ export function ChatPanel({
         areaRef.current?.focus();
       }
     }
-    onErrorAction(action, message);
-  };
+    onErrorActionRef.current(action, message);
+  }, []);
 
   return (
     <section className="ws-chat">
-      <div className="ws-stream" aria-live="polite">
+      {announceReady && !streaming ? <AnswerStatus /> : null}
+      <div className="ws-stream" ref={streamRef}>
         {messages.length === 0 ? (
           <div className="ws-empty">
             <span className="hero-badge">
@@ -268,109 +442,31 @@ export function ChatPanel({
           </div>
         ) : null}
 
-        {messages.map((message) =>
-          message.role === "user" ? (
-            <motion.article
-              key={message.id}
-              className="ws-msg ws-msg--user"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22 }}
-            >
-              <div className="ws-user-body">{message.display ?? message.content}</div>
-              {message.display !== undefined ? <span className="ws-user-note">with workspace files</span> : null}
-            </motion.article>
-          ) : (
-            <motion.article
-              key={message.id}
-              className="ws-msg ws-msg--ai"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.26 }}
-            >
-              <header className="ws-msg-head">
-                <span className="ws-avatar">
-                  <BrandMark size={15} />
-                </span>
-                <span className="ws-model">{message.model ?? "model"}</span>
-                {message.keyLabel !== undefined ? (
-                  <span className="ws-key">
-                    <Icon name="key" size={10} />
-                    {message.keyLabel}
-                  </span>
-                ) : null}
-              </header>
-
-              {message.tools !== undefined && message.tools.length > 0 ? (
-                <ToolTrace events={message.tools} open={streaming && message.id === lastId} />
-              ) : null}
-
-              {message.content.length > 0 ? (
-                <div className="ws-body">
-                  {message.content}
-                  {streaming && message.id === lastId ? <span className="stream-caret" aria-hidden="true" /> : null}
-                </div>
-              ) : message.error !== undefined ? null : streaming && message.id === lastId ? (
-                <div className="typing" aria-label="The model is answering">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              ) : null}
-
-              {message.scene !== undefined ? <SceneView scene={message.scene} /> : null}
-
-              {message.error !== undefined ? (
-                <ErrorCard error={message.error} onAction={(action) => handleErrorAction(action, message)} />
-              ) : null}
-
-              {message.error === undefined && message.content.length > 0 ? (
-                <footer className="ws-meta">
-                  <span>{message.model}</span>
-                  <span>{message.keyLabel ?? "key"}</span>
-                  {message.inputTokens !== undefined ? (
-                    <span>
-                      {message.inputTokens.toLocaleString()} in · {(message.outputTokens ?? 0).toLocaleString()} out
-                    </span>
-                  ) : null}
-                  {message.cachedTokens !== undefined && message.cachedTokens > 0 ? (
-                    <span>{message.cachedTokens.toLocaleString()} cached</span>
-                  ) : null}
-                  {message.cacheWriteTokens !== undefined && message.cacheWriteTokens > 0 ? (
-                    <span>{message.cacheWriteTokens.toLocaleString()} written</span>
-                  ) : null}
-                  {priceText(message) !== null ? (
-                    <span className={message.pricingKnown ? "" : "ws-meta-warn"}>{priceText(message)}</span>
-                  ) : null}
-                  {message.stopReason === "partial" ||
-                  message.stopReason === "aborted" ||
-                  message.stopReason === "limit" ? (
-                    <span className="ws-meta-warn">{message.stopReason}</span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="ws-copy"
-                    aria-label="Copy this answer"
-                    onClick={() => void copyAnswer(message)}
-                  >
-                    <Icon name={copied === message.id ? "check" : "copy"} size={11} />
-                    {copied === message.id ? "Copied" : "Copy"}
-                  </button>
-                </footer>
-              ) : null}
-            </motion.article>
-          ),
-        )}
+        {messages.map((message) => (
+          <ChatMessage
+            key={message.id}
+            message={message}
+            live={streaming && message.id === lastId}
+            copied={copied === message.id}
+            onCopy={copyAnswer}
+            onErrorAction={handleErrorAction}
+          />
+        ))}
 
         {approval !== null ? <ApprovalCard request={approval} onDecision={onDecision} /> : null}
-        <div ref={endRef} />
+        <div />
       </div>
 
       <div className="ws-composer">
         {blockReason !== null ? (
-          <div className="ws-block">
+          <div className="ws-block" role="status">
             <Icon name="alert" size={13} />
             <span>{blockReason}</span>
+            {onRetryBlock !== undefined ? (
+              <button type="button" className="btn btn--quiet btn--sm ws-block-action" onClick={onRetryBlock}>
+                Try again
+              </button>
+            ) : null}
           </div>
         ) : null}
 

@@ -197,4 +197,19 @@ describe("KS-04 safe key display", () => {
   it("shows an empty string for an empty key", () => {
     expect(maskSecret("")).toBe("");
   });
+
+  it("never shows the whole key for a zero or bad count", () => {
+    for (const visible of [0, -1, Number.NaN, 999]) {
+      const shown = maskSecret(OPENAI_KEY, visible);
+      expect(shown).not.toContain(OPENAI_KEY);
+      expect(shown.length).toBeLessThan(OPENAI_KEY.length);
+    }
+    expect(maskSecret(OPENAI_KEY, 0)).toBe("\u2026");
+  });
+
+  it("masks the longer of two overlapping secrets first", () => {
+    const short = "sk-overlap-1234567890abcd";
+    const long = `${short}-tail`;
+    expect(redact(`key=${long}`, { secrets: [short, long] })).not.toContain("tail");
+  });
 });

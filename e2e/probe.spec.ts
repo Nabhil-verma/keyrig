@@ -18,14 +18,13 @@ test("probe the model list through the workspace", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Repeat the password").fill(PASSWORD);
   await page.locator(".auth-submit").click();
-  await page.getByRole("tab", { name: "Chat" }).click();
-
+  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Keys", exact: true }).click();
   await page.locator("#key-provider").selectOption("openai-compatible");
   await page.locator("#key-label").fill("Probe key");
   await page.locator("#key-secret").fill("local-test-key");
   await page.getByRole("button", { name: "Save the key" }).click();
-  await page.locator(".ws-shelf-head").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("complementary").getByRole("link", { name: "Chat", exact: true }).click();
 
   await page.getByRole("button", { name: "Provider and model" }).click();
   await page.locator("#provider").selectOption("openai-compatible");

@@ -9,7 +9,7 @@ const SECRET = "sk-local-test-abcdefghijklmnop";
 const compatible = BUILTIN_MANIFESTS.find((manifest) => manifest.id === "openai-compatible") as ProviderManifest;
 const openai = BUILTIN_MANIFESTS.find((manifest) => manifest.id === "openai") as ProviderManifest;
 
-async function unlockedVault() {
+async function unlockedVault(providerId = compatible.id, projectId?: string) {
   const data = new Map<string, string>();
   const storage = {
     getItem: (key: string) => data.get(key) ?? null,
@@ -22,7 +22,12 @@ async function unlockedVault() {
   };
   const vault = new KeyVault({ storage, iterations: 1000 });
   await vault.create(PASSPHRASE);
-  const key = await vault.addKey({ label: "local", providerId: compatible.id, secret: SECRET });
+  const key = await vault.addKey({
+    label: "local",
+    providerId,
+    secret: SECRET,
+    ...(projectId !== undefined ? { projectId } : {}),
+  });
   return { vault, key };
 }
 
@@ -58,6 +63,33 @@ describe("PV-11 the core reads the model list with the selected key", () => {
 
     expect(error.category).toBe("auth");
     expect(error.code).toBe("missing_api_key");
+  });
+
+  it("builds the Cloudflare model URL from the key account id", async () => {
+    const cloudflare = BUILTIN_MANIFESTS.find(
+      (manifest) => manifest.id === "cloudflare-workers-ai",
+    ) as ProviderManifest;
+    const { vault, key } = await unlockedVault(cloudflare.id, "abc123");
+    let url = "";
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      url = String(input);
+      return new Response(JSON.stringify({ data: [{ id: "@cf/meta/llama" }] }), { status: 200 });
+    }) as typeof fetch;
+
+    await loadProviderModels({ vault, manifest: cloudflare, keyId: key.id, fetchImpl });
+
+    expect(url).toBe("https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/models");
+  });
+
+  it("refuses the Cloudflare model list without an account id", async () => {
+    const cloudflare = BUILTIN_MANIFESTS.find(
+      (manifest) => manifest.id === "cloudflare-workers-ai",
+    ) as ProviderManifest;
+    const { vault, key } = await unlockedVault(cloudflare.id);
+
+    await expect(loadProviderModels({ vault, manifest: cloudflare, keyId: key.id })).rejects.toMatchObject({
+      code: "account_id_required",
+    });
   });
 
   it("keeps the key out of a failed list request", async () => {

@@ -175,11 +175,11 @@ export function AuthPanel({ onSignUp, onSignIn, onImport }: AuthPanelProps) {
             />
             <p className="hint">The file ends in .json. keyrig reads it here and sends it nowhere.</p>
             {fileNotice?.error ? (
-              <p className="callout" role="alert">
+              <p className="callout callout--danger" role="alert">
                 {fileNotice.error}
               </p>
             ) : fileNotice?.warning ? (
-              <p className="callout callout--cyan" role="status">
+              <p className="callout callout--warn" role="status">
                 {fileNotice.warning}
               </p>
             ) : null}
@@ -235,7 +235,7 @@ export function AuthPanel({ onSignUp, onSignIn, onImport }: AuthPanelProps) {
         ) : null}
 
         {error ? (
-          <p className="callout" role="alert">
+          <p className="callout callout--danger" role="alert">
             {error}
           </p>
         ) : null}

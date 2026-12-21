@@ -26,10 +26,10 @@ export function ApprovalCard({
           <Icon name="shield" size={14} />
         </span>
         <div>
-          <span className="eyebrow eyebrow--amber">Approval needed</span>
+          <span className="eyebrow eyebrow--warn">Approval needed</span>
           <h3 id="approval-title">{tool.title}</h3>
         </div>
-        <span className="chip chip--amber">{RISK_LABELS[tool.risk]}</span>
+        <span className="chip chip--warn">{RISK_LABELS[tool.risk]}</span>
       </header>
 
       <p className="ws-approval-summary">{summary}</p>

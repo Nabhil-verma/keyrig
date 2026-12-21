@@ -16,6 +16,14 @@ export default defineConfig({
   server: {
     port: 5199,
     strictPort: true,
+    // Local dev only. The browser calls /v1 on the Vite origin, and Vite sends
+    // it to the local FreeLLMAPI server. Then the browser skips its CORS check.
+    proxy: {
+      "/v1": {
+        target: "http://127.0.0.1:3001",
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     rollupOptions: {

@@ -1,7 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+const USERNAME = `mcp${Date.now().toString(36)}`;
+const PASSWORD = "keyrig-mcp-password";
+
 test("a connector scans its tools, needs consent, then runs one", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/app/settings/connections");
+  await page.getByLabel("Username").fill(USERNAME);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Repeat the password").fill(PASSWORD);
+  await page.locator(".auth-submit").click();
+  await expect(page.locator(".status-chip")).toContainText(USERNAME);
+  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Connections", exact: true }).click();
 
   await page.locator("#connector-name").fill("Local tools");
   await page.locator("#connector-url").fill("http://127.0.0.1:8789/mcp");

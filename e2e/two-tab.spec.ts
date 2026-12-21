@@ -21,6 +21,7 @@ test("B8 another tab cannot keep a stale key vault", async ({ page, context }) =
   await expect(second.locator(".status-chip")).toContainText(username);
 
   // Tab A adds a key. The write moves the vault generation.
+  await page.getByRole("complementary").getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Keys", exact: true }).click();
   await page.locator("#key-provider").selectOption("openai-compatible");
   await page.locator("#key-label").fill("first tab key");

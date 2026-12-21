@@ -1,6 +1,6 @@
 import { readStoredDocument, writeStoredDocument, type StorageLike } from "@keyrig/shared";
 import { checkBaseUrl } from "@keyrig/providers";
-import { browserStorage } from "../lib/storage";
+import { browserStorage } from "../lib/browserStorage";
 
 /**
  * A connector is an external MCP tool server. keyrig stores the endpoint, the

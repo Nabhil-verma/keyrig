@@ -9,7 +9,8 @@
  * A key that starts with "bad-key" gets status 401. A prompt with "slow" gets
  * one chunk each second, so the Stop button is easy to test. The prompts
  * "rate-limit", "server-error" and "context-overflow" return the matching
- * failure, so the error cards have a test.
+ * failure, so the error cards have a test. The prompt "scene-grid" returns
+ * one create_scene tool call, so the SceneView has a browser test.
  */
 import { createServer } from "node:http";
 
@@ -68,9 +69,11 @@ const server = createServer((request, response) => {
     }
 
     let prompt = "";
+    let messages = [];
     try {
       const parsed = JSON.parse(body);
-      prompt = parsed.messages?.at(-1)?.content ?? "";
+      messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+      prompt = messages.at(-1)?.content ?? "";
     } catch {
       response.writeHead(400, { ...CORS, "content-type": "application/json" });
       response.end(JSON.stringify({ error: { message: "Bad JSON", code: "invalid_json" } }));
@@ -106,6 +109,52 @@ const server = createServer((request, response) => {
           },
         }),
       );
+      return;
+    }
+
+    if (messages.at(-1)?.role === "user" && lowerPrompt.includes("scene-grid")) {
+      response.writeHead(200, {
+        ...CORS,
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+        connection: "keep-alive",
+      });
+      const argumentsText = JSON.stringify({
+        title: "Grid colour",
+        scene: {
+          nodes: [{ type: "box", position: [0, 0, 0], color: "#f5b83d" }],
+        },
+      });
+      const toolChunk = {
+        id: "chatcmpl-local-scene",
+        object: "chat.completion.chunk",
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_scene_1",
+                  type: "function",
+                  function: { name: "create_scene", arguments: argumentsText },
+                },
+              ],
+            },
+            finish_reason: null,
+          },
+        ],
+      };
+      const endChunk = {
+        id: "chatcmpl-local-scene",
+        object: "chat.completion.chunk",
+        choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
+        usage: { prompt_tokens: 42, completion_tokens: 11 },
+      };
+      response.write(`data: ${JSON.stringify(toolChunk)}\n\n`);
+      response.write(`data: ${JSON.stringify(endChunk)}\n\n`);
+      response.write("data: [DONE]\n\n");
+      response.end();
       return;
     }
 
