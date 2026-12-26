@@ -1,4 +1,4 @@
-import { backendRequest, holdsKey } from "@keyrig/shared";
+import { FIRST_OWNER_SETUP_HEADER, backendRequest, bindFetch, holdsKey } from "@keyrig/shared";
 
 /**
  * D-07: the client of the optional backend.
@@ -109,7 +109,7 @@ function accountBody(username: string, password: string): { username: string; pa
 }
 
 export function createBackendClient(
-  fetchImpl: FetchLike = (input, init) => fetch(input, init),
+  fetchImpl: FetchLike = bindFetch(),
   options: BackendClientOptions = {},
 ) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -160,16 +160,29 @@ export function createBackendClient(
     return body as T;
   };
 
-  const post = <T>(path: string, body: unknown): Promise<T> =>
-    call<T>(path, { method: "POST", body: JSON.stringify(body) });
+  const post = <T>(
+    path: string,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<T> => call<T>(path, { method: "POST", body: JSON.stringify(body), headers });
 
   return {
     me: async (): Promise<BackendAccount> => (await call<{ account: BackendAccount }>("/api/backend/account")).account,
 
-    signUp: async (username: string, password: string): Promise<BackendAccount> =>
-      (await post<{ account: BackendAccount }>("/api/backend/account?mode=sign-up", {
-        account: accountBody(username, password),
-      })).account,
+    signUp: async (
+      username: string,
+      password: string,
+      setupToken = "",
+    ): Promise<BackendAccount> => {
+      const token = setupToken.trim();
+      return (
+        await post<{ account: BackendAccount }>(
+          "/api/backend/account?mode=sign-up",
+          { account: accountBody(username, password) },
+          token.length > 0 ? { [FIRST_OWNER_SETUP_HEADER]: token } : {},
+        )
+      ).account;
+    },
 
     signIn: async (username: string, password: string): Promise<BackendAccount> =>
       (await post<{ account: BackendAccount }>("/api/backend/account?mode=sign-in", {
