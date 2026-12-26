@@ -21,6 +21,11 @@
       "name": "githubRelay.mjs",
       "type": "esm",
       "path": "./githubRelay.mjs"
+    },
+    {
+      "name": "body.mjs",
+      "type": "esm",
+      "path": "./body.mjs"
     }
   ],
   "assetsDirectory": "./public"
