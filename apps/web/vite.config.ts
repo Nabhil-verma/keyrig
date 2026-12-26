@@ -1,11 +1,37 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { SW_BUILD_PLACEHOLDER, stampServiceWorker } from "./src/lib/swVersion";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
+const serviceWorkerPath = fileURLToPath(new URL("./dist/sw.js", import.meta.url));
+
+/** P5-08: give each build a different service worker cache name. */
+function serviceWorkerBuildId(): Plugin {
+  let buildId = "";
+  return {
+    name: "keyrig-sw-build-id",
+    apply: "build",
+    enforce: "post",
+    buildStart() {
+      buildId = Date.now().toString(36);
+    },
+    closeBundle() {
+      if (!existsSync(serviceWorkerPath)) {
+        return;
+      }
+      const source = readFileSync(serviceWorkerPath, "utf8");
+      if (!source.includes(SW_BUILD_PLACEHOLDER)) {
+        return;
+      }
+      writeFileSync(serviceWorkerPath, stampServiceWorker(source, buildId));
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerBuildId()],
   resolve: {
     alias: {
       "@keyrig/shared": `${root}packages/shared/src/index.ts`,

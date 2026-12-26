@@ -1,12 +1,22 @@
 // PV-01: keyrig starts offline from the app shell.
 //
-// Only the shell is cached: the HTML, the manifest and the small theme file.
-// API responses, keys and vault data are never cached. The vault is encrypted
-// in localStorage, which this worker does not read. A new deploy changes the
-// cache name, so the old shell is removed on activation.
+// Only the app shell and static build assets are cached: the HTML, the
+// manifest, the theme file and the bundled assets. API responses, keys and
+// vault data are never cached. The vault is encrypted in localStorage, which
+// this worker does not read. A new deploy stamps a new cache name, so the old
+// shell is removed on activation.
 
-const CACHE = "keyrig-shell-v3";
+const CACHE = "keyrig-shell-__KEYRIG_BUILD_ID__";
 const SHELL = ["/", "/index.html", "/theme-init.js", "/manifest.webmanifest"];
+const SHELL_PATHS = new Set(SHELL);
+const CACHEABLE_PREFIXES = ["/assets/", "/fonts/", "/brand/"];
+
+function isCacheable(pathname) {
+  return (
+    SHELL_PATHS.has(pathname) ||
+    CACHEABLE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -51,6 +61,10 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() => caches.match("/index.html").then((cached) => cached ?? Response.error())),
     );
+    return;
+  }
+  // Do not intercept or cache any other same-origin path.
+  if (!isCacheable(url.pathname)) {
     return;
   }
   event.respondWith(
