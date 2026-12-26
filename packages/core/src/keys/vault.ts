@@ -110,6 +110,14 @@ function vaultWriteFailed(): KeyrigError {
   });
 }
 
+function vaultConflict(): KeyrigError {
+  return KeyrigError.fromCategory("invalid_request", {
+    code: "vault_conflict",
+    message: "Another tab changed the key vault. Sign in again to read the newest keys.",
+    action: "retry",
+  });
+}
+
 /** Only a record with every field is safe to load. A bad record is corruption. */
 function readKeyRecord(value: unknown): KeyRecord | null {
   if (value === null || typeof value !== "object") {
@@ -589,11 +597,7 @@ export class KeyVault {
     // B8: refuse a stale write. Another tab moves the counter with its write.
     const storedGeneration = this.#readGeneration();
     if (this.#generation !== null && storedGeneration !== this.#generation) {
-      throw KeyrigError.fromCategory("invalid_request", {
-        code: "vault_conflict",
-        message: "Another tab changed the key vault. Sign in again to read the newest keys.",
-        action: "retry",
-      });
+      throw vaultConflict();
     }
     const iv = this.#crypto.getRandomValues(new Uint8Array(12));
     const ciphertext = await this.#crypto.subtle.encrypt(
@@ -609,6 +613,11 @@ export class KeyVault {
       iv: toBase64(iv),
       ciphertext: toBase64(new Uint8Array(ciphertext)),
     };
+    // B8: another tab can write while this tab encrypts. Read the counter again
+    // just before the write. No await runs between this check and the write.
+    if (this.#readGeneration() !== storedGeneration) {
+      throw vaultConflict();
+    }
     // B8: move the counter first. A stale tab then sees the new value and stops
     // before it can replace this blob. If the blob write fails, put the counter
     // back, so storage and memory stay in step and another tab is not blocked.

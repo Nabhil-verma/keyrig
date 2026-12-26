@@ -364,10 +364,22 @@ export async function signUp(input: AccountInput): Promise<SignedInAccount> {
   if (vault.hasStoredVault()) {
     throw taken();
   }
+  const store = accountStorage(input.storage, username);
   await vault.create(input.password);
 
   const createdAt = new Date((input.now ?? Date.now)()).toISOString();
-  writeAccounts(input.storage, [...accounts, { username, createdAt }]);
+  try {
+    writeAccounts(input.storage, [...accounts, { username, createdAt }]);
+  } catch (caught) {
+    // A failed account write must not leave a vault that blocks a second try.
+    try {
+      store.removeItem(VAULT_STORAGE_KEY);
+      store.removeItem(VAULT_GENERATION_KEY);
+    } catch {
+      // The rollback is best effort. The error that caused it is more useful.
+    }
+    throw caught;
+  }
   return { username, vault };
 }
 
