@@ -1,5 +1,5 @@
 import { providerStreamError } from "../wire/classify";
-import { isAbortError, readSse } from "../wire/sse";
+import { assertAnswerSize, isAbortError, readSse } from "../wire/sse";
 import type { StreamHandlers, StreamState } from "../wire/types";
 import { emptyStreamState } from "./openai";
 
@@ -41,6 +41,7 @@ export async function readAnthropicStream(
       ...(cacheRead > 0 ? { cachedTokens: cacheRead } : {}),
       ...(cacheWrite > 0 ? { cacheWriteTokens: cacheWrite } : {}),
     };
+    handlers.onUsage?.(state.usage);
   };
 
   try {
@@ -67,10 +68,12 @@ export async function readAnthropicStream(
           const delta = event.delta;
           if (delta?.type === "text_delta" && typeof delta.text === "string") {
             state.text += delta.text;
+            assertAnswerSize(state.text, state.reasoning);
             handlers.onDelta?.(delta.text);
           }
           if (delta?.type === "thinking_delta" && typeof delta.thinking === "string") {
             state.reasoning += delta.thinking;
+            assertAnswerSize(state.text, state.reasoning);
             handlers.onReasoningDelta?.(delta.thinking);
           }
           break;
@@ -78,6 +81,7 @@ export async function readAnthropicStream(
         case "message_delta": {
           if (event.usage?.output_tokens !== undefined) {
             state.usage = { ...state.usage, outputTokens: event.usage.output_tokens };
+            handlers.onUsage?.(state.usage);
           }
           if (event.delta?.stop_reason) {
             state.finishReason = event.delta.stop_reason;

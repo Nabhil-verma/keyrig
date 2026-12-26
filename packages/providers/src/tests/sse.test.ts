@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { readNdjson, readSse } from "../wire/sse";
+import { readOpenAiStream } from "../adapters/openai";
+import {
+  MAX_ANSWER_CHARS,
+  MAX_STREAM_BUFFER_CHARS,
+  assertAnswerSize,
+  readNdjson,
+  readSse,
+} from "../wire/sse";
 
 function oneChunk(chunk: string, onCancel: () => void): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -34,5 +41,41 @@ describe("PV-08 stream reader cleanup", () => {
       }),
     ).rejects.toThrow("stop");
     expect(cancelled).toBe(true);
+  });
+});
+
+describe("bounded streams (note 5)", () => {
+  it("cancels an SSE stream when the open block passes the buffer cap", async () => {
+    let cancelled = false;
+    const body = oneChunk("data: " + "x".repeat(MAX_STREAM_BUFFER_CHARS), () => {
+      cancelled = true;
+    });
+    await expect(readSse(body, () => undefined)).rejects.toMatchObject({ code: "stream_too_large" });
+    expect(cancelled).toBe(true);
+  });
+
+  it("refuses an OpenAI answer past the answer cap", async () => {
+    const encoder = new TextEncoder();
+    const text = "x".repeat(MAX_ANSWER_CHARS + 100);
+    const chunks: string[] = [];
+    for (let index = 0; index < text.length; index += 500_000) {
+      chunks.push(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: text.slice(index, index + 500_000) } }] })}\n\n`,
+      );
+    }
+    chunks.push('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) {
+          controller.enqueue(encoder.encode(chunk));
+        }
+        controller.close();
+      },
+    });
+    await expect(readOpenAiStream(body, {})).rejects.toMatchObject({ code: "stream_too_large" });
+  });
+
+  it("checks the answer size helper", () => {
+    expect(() => assertAnswerSize("x".repeat(MAX_ANSWER_CHARS + 1), "")).toThrow();
   });
 });

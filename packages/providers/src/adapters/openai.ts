@@ -1,5 +1,5 @@
 import { providerStreamError } from "../wire/classify";
-import { isAbortError, readSse } from "../wire/sse";
+import { assertAnswerSize, isAbortError, readSse } from "../wire/sse";
 import type { StreamHandlers, StreamState, ToolCall, Usage } from "../wire/types";
 
 interface OpenAiUsage {
@@ -62,6 +62,7 @@ export async function readOpenAiStream(
 
   // The provider sends one call in parts. Join the parts by index before the end.
   const partial = new Map<number, { id: string; name: string; arguments: string }>();
+  let toolChars = 0;
   const collect = (delta: OpenAiToolCallDelta): void => {
     const index = delta.index ?? 0;
     const current = partial.get(index) ?? { id: "", name: "", arguments: "" };
@@ -73,6 +74,7 @@ export async function readOpenAiStream(
     }
     if (typeof delta.function?.arguments === "string") {
       current.arguments += delta.function.arguments;
+      toolChars += delta.function.arguments.length;
     }
     partial.set(index, current);
   };
@@ -109,6 +111,7 @@ export async function readOpenAiStream(
       }
       if (chunk.usage) {
         state.usage = normalizeOpenAiUsage(chunk.usage);
+        handlers.onUsage?.(state.usage);
       }
       const choice = chunk.choices?.[0];
       if (choice?.finish_reason) {
@@ -123,11 +126,13 @@ export async function readOpenAiStream(
       const text = delta?.content;
       if (typeof text === "string" && text.length > 0) {
         state.text += text;
+        assertAnswerSize(state.text, state.reasoning, toolChars);
         handlers.onDelta?.(text);
       }
       const reasoning = delta?.reasoning_content ?? delta?.reasoning;
       if (typeof reasoning === "string" && reasoning.length > 0) {
         state.reasoning += reasoning;
+        assertAnswerSize(state.text, state.reasoning, toolChars);
         handlers.onReasoningDelta?.(reasoning);
       }
     });

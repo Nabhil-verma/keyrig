@@ -5,6 +5,26 @@ export interface SseEvent {
   data: string;
 }
 
+/** Bounded stream rules. One open line or block cannot exceed the buffer cap. */
+export const MAX_STREAM_BUFFER_CHARS = 1_000_000;
+export const MAX_ANSWER_CHARS = 2_000_000;
+
+function streamTooLarge(): KeyrigError {
+  return KeyrigError.fromCategory("server", {
+    code: "stream_too_large",
+    message: "The provider sent more text than keyrig accepts. Use another model.",
+    retryable: false,
+    action: "switch_model",
+  });
+}
+
+/** Refuse text, reasoning and tool arguments beyond the answer cap. */
+export function assertAnswerSize(text: string, reasoning: string, toolChars = 0): void {
+  if (text.length + reasoning.length + toolChars > MAX_ANSWER_CHARS) {
+    throw streamTooLarge();
+  }
+}
+
 export function isAbortError(error: unknown): boolean {
   return (
     (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError")) ||
@@ -77,6 +97,9 @@ export async function readSse(
   let buffer = "";
   await readText(body, (text) => {
     buffer += text;
+    if (buffer.length > MAX_STREAM_BUFFER_CHARS) {
+      throw streamTooLarge();
+    }
     let index = buffer.indexOf("\n\n");
     while (index !== -1) {
       dispatchSseBlock(buffer.slice(0, index), onEvent);
@@ -110,6 +133,9 @@ export async function readNdjson<T>(
   let buffer = "";
   await readText(body, (text) => {
     buffer += text;
+    if (buffer.length > MAX_STREAM_BUFFER_CHARS) {
+      throw streamTooLarge();
+    }
     let index = buffer.indexOf("\n");
     while (index !== -1) {
       dispatchJsonLine(buffer.slice(0, index), onLine);
