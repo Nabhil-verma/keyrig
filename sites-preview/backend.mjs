@@ -12,6 +12,7 @@
 //
 // This file holds the rules and the routes. The statements are behind a store,
 // so node tests the routes with an in-memory store and the Worker passes D1.
+import { readTextLimited } from "./body.mjs";
 import { COOKIE_MAX_AGE, issueSession, readCookie, readSession, safeEqual } from "./hosted.mjs";
 
 export const BACKEND_COOKIE = "keyrig_backend";
@@ -27,6 +28,9 @@ export const MAX_TOOL_ROWS = 100;
 export const MAX_TOOL_SCRIPT = 20_000;
 export const MAX_TAGS = 8;
 export const MAX_STATUS_REASON = 400;
+// Cloudflare Workers caps production PBKDF2 at 100,000 iterations. The device
+// vault uses 600,000 with WebCrypto. Do not raise this value without a platform
+// change.
 export const PBKDF2_ITERATIONS = 100_000;
 export const TOOL_PERMISSIONS = Object.freeze(["none", "network", "files", "run-code"]);
 export const REQUEST_STATUSES = Object.freeze(["open", "planned", "done", "declined"]);
@@ -90,6 +94,7 @@ const SECRET_PATTERNS = [
   /(?<![A-Za-z0-9])sk-or-v1-[A-Za-z0-9_-]{20,}/g,
   /(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}/g,
   /(?<![A-Za-z0-9])gsk_[A-Za-z0-9_-]{20,}/g,
+  /(?<![A-Za-z0-9])freellmapi-[A-Za-z0-9_-]{20,}/g,
   /(?<![A-Za-z0-9])xai-[A-Za-z0-9_-]{20,}/g,
   /(?<![A-Za-z0-9])pplx-[A-Za-z0-9_-]{20,}/g,
   /AIza[0-9A-Za-z_-]{35}/g,
@@ -103,7 +108,7 @@ const SECRET_PATTERNS = [
 ];
 
 const SECRET_NAMES =
-  /^(authorization|api[-_]?key|apikey|key|token|access[-_]?token|secret|password|passphrase|x-api-key)$/i;
+  /^(authorization|api[-_]?key|apikey|key|token|access[-_]?token|refresh[-_]?token|id[-_]?token|client[-_]?secret|secret|password|passphrase|x-api-key|x-goog-api-key)$/i;
 
 /** True when the text holds a key-like string. */
 export function holdsKey(text) {
@@ -461,23 +466,16 @@ async function readBody(request) {
       refusal: problem(415, "content_type", "A backend request must use application/json."),
     };
   }
-  const declared = Number(request.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > MAX_BODY_CHARS) {
+  const read = await readTextLimited(request, MAX_BODY_CHARS);
+  if (read.tooLarge) {
     return {
       refusal: problem(413, "body_too_large", `The request is larger than ${MAX_BODY_CHARS} characters.`),
     };
   }
-  let text;
-  try {
-    text = await request.text();
-  } catch {
+  if (read.unreadable) {
     return { refusal: problem(400, "unreadable_body", "keyrig could not read the request body.") };
   }
-  if (text.length > MAX_BODY_CHARS) {
-    return {
-      refusal: problem(413, "body_too_large", `The request is larger than ${MAX_BODY_CHARS} characters.`),
-    };
-  }
+  const text = read.text;
   let body;
   try {
     body = JSON.parse(text);
@@ -543,7 +541,7 @@ async function accountRoute(request, env, store, url) {
         return problem(
           403,
           "setup_token_required",
-          "This new site needs its first-owner setup token. Set FIRST_OWNER_TOKEN on the server and send it in the x-keyrig-setup-token header.",
+          "This new site needs its first-owner setup token. Ask the site owner for the token, then enter it.",
         );
       }
     }
@@ -764,12 +762,15 @@ async function votesRoute(request, env, store) {
   if (refusal !== null) {
     return problem(400, "vote_invalid", refusal);
   }
-  await store.saveVote({
+  const saved = await store.saveVote({
     username,
     toolId: vote.toolId,
     up: vote.up,
     createdAt: new Date().toISOString(),
   });
+  if (!saved) {
+    return problem(404, "tool_unknown", "That tool is not on this site.");
+  }
   return json(200, { votes: { toolId: vote.toolId, up: vote.up } });
 }
 
@@ -815,7 +816,10 @@ async function rolesRoute(request, env, store) {
   if (refusal !== null) {
     return problem(403, "role_forbidden", refusal);
   }
-  await store.setRole(target, account.role);
+  const changed = await store.setRole(target, account.role);
+  if (!changed) {
+    return problem(403, "role_forbidden", "The last owner keeps the owner role.");
+  }
   return json(200, { account: { username: target, role: account.role } });
 }
 
@@ -956,7 +960,15 @@ export function d1Store(db) {
         password,
         new Date().toISOString(),
       ),
-    setRole: (username, role) => run("UPDATE backend_accounts SET role = ? WHERE username = ?", role, username),
+    // P5-05: the database checks the last-owner rule in the same statement as
+    // the write, so two demotions in one moment cannot remove both owners.
+    setRole: (username, role) =>
+      first(
+        "UPDATE backend_accounts SET role = ? WHERE lower(username) = ? AND (role <> 'owner' OR ? = 'owner' OR (SELECT COUNT(*) FROM backend_accounts WHERE role = 'owner') > 1) RETURNING username",
+        role,
+        normalizeAccountName(username),
+        role,
+      ).then((row) => row !== null),
     ownerCount: async () =>
       Number((await first("SELECT COUNT(*) AS n FROM backend_accounts WHERE role = 'owner'"))?.n ?? 0),
     listAccounts: () => all("SELECT username, role FROM backend_accounts ORDER BY created_at ASC"),
@@ -1070,14 +1082,20 @@ export function d1Store(db) {
       );
       return true;
     },
-    saveVote: ({ username, toolId, up, createdAt }) =>
-      run(
+    saveVote: async ({ username, toolId, up, createdAt }) => {
+      const tool = await first("SELECT id FROM backend_tools WHERE id = ?", toolId);
+      if (tool === null) {
+        return false;
+      }
+      await run(
         "INSERT INTO backend_votes (username, tool_id, up, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(username, tool_id) DO UPDATE SET up = excluded.up, created_at = excluded.created_at",
         username,
         toolId,
         up ? 1 : 0,
         createdAt,
-      ),
+      );
+      return true;
+    },
   };
 }
 

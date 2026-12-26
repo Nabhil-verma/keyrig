@@ -7,6 +7,8 @@
 // It is not a general proxy. It accepts two paths, a POST, four form fields and
 // a body under 4,000 characters. It stores no token and writes no log.
 
+import { readTextLimited } from "./body.mjs";
+
 const GITHUB_TARGETS = new Map([
   ["/api/github/device/code", "https://github.com/login/device/code"],
   ["/api/github/device/token", "https://github.com/login/oauth/access_token"],
@@ -76,15 +78,14 @@ export async function githubRelayRoute(request, env) {
     });
   }
 
-  let text;
-  try {
-    text = await request.text();
-  } catch {
-    return failure(400, "unreadable_body", "keyrig could not read the request body.");
-  }
-  if (text.length > MAX_BODY_CHARS) {
+  const read = await readTextLimited(request, MAX_BODY_CHARS);
+  if (read.tooLarge) {
     return failure(413, "body_too_large", "The GitHub request is too large.");
   }
+  if (read.unreadable) {
+    return failure(400, "unreadable_body", "keyrig could not read the request body.");
+  }
+  const text = read.text;
 
   // Rebuild the body from a short list. A caller cannot add a field.
   const input = new URLSearchParams(text);

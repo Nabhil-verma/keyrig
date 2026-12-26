@@ -40,8 +40,8 @@ extension it returns `index.html` with status 200. That makes `/providers`, `/se
 on a direct visit. A missing asset keeps its 404.
 
 `manifest.json` lists every local module that the Worker imports: `worker.mjs`, `hosted.mjs`,
-`backend.mjs` and `githubRelay.mjs`. `sites-preview/manifest.test.mjs` fails when an import is missing
-from that list.
+`backend.mjs`, `githubRelay.mjs` and `body.mjs`. `sites-preview/manifest.test.mjs` fails when an import
+is missing from that list.
 
 ## Attach the database
 
@@ -84,8 +84,10 @@ depend on it.
 A mutation with a foreign `Origin` returns 403 with `origin_forbidden`. A request with no `Origin`
 header is a non-browser client, so the check allows it.
 
-The password row holds a PBKDF2-SHA-256 salt and hash with 100,000 iterations. The session is the signed
-cookie from `hosted.mjs` under the name `keyrig_backend`.
+The password row holds a PBKDF2-SHA-256 salt and hash with 100,000 iterations. Cloudflare Workers caps
+production PBKDF2 at 100,000 iterations, so do not raise this value. The device vault uses 600,000
+iterations in WebCrypto. The session is the signed cookie from `hosted.mjs` under the name
+`keyrig_backend`.
 
 `BACKEND_SESSION_SALT` is required and must be at least 16 characters. There is no fallback: without it
 the backend refuses every call with `no_session_secret`.
@@ -140,7 +142,10 @@ Until all four are set, both paths return 503 with "The hosted model is not set 
 A missing `DB` binding returns the same 503, so the route never runs uncapped.
 
 The visitor enters the access code at `/hosted`. The Worker sets a signed `HttpOnly`, `SameSite=Lax`
-cookie. The route refuses a call without the cookie.
+cookie. The route refuses a call without the cookie. A wrong code counts by hashed address in
+`hosted_unlock`: 10 failures in 15 minutes lock the address for 15 minutes. The Worker waits 100 ms on a
+wrong code. A correct code clears the count.
 
 The counters live in `hosted_usage`, which the Worker creates on the first call: 30 requests a day for
-each install, 120 for each address, and 500 for the site. The site-wide cap is the real ceiling.
+each install, 120 for each address, and 500 for the site. The site-wide cap is the real ceiling. Request
+bodies on the backend, hosted and GitHub relay routes are read as a stream and stop at the limit.
