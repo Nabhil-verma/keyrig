@@ -7,11 +7,11 @@ Rules: TS-01 to TS-04, PV-01, PR-01 to PR-05
 
 ---
 
-## 1. What this audit ran
+## 1. What this audit ran (dated baseline, 2026-12-06)
 
 | Check | Result |
 |---|---|
-| `npm test` | 65 files, 631 tests, exit 0. |
+| `npm test` (2026-12-06 baseline) | 65 files, 631 tests, exit 0. |
 | Backend origin check | `sites-preview/backend.test.mjs`: 39 tests pass. |
 | `npm run check:layers` | 199 files pass. |
 | `npm run typecheck` | Exit 0. |

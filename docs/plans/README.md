@@ -24,7 +24,7 @@ These files collect the plans that exist in the repository and the reference fol
 | P-05 | [Verification backlog](./05-verification-backlog.md) | Not run | `docs/TEST_PLAN.md`, hosted design, Windows plan section 15 | Run the e2e suite and the live hosted check. |
 | P-06 | [Personalization and growth](./06-personalization-and-growth.md) | Partial | `docs/WINDOWS_APP_PLAN.md` section 8.1 and 8.5 | Define the first streak reward. |
 | P-07 | [Codex account connection](./07-codex-account.md) | Not started | Owner request on 2026-12-06 | Choose the local shell or the Worker proxy. |
-| P-08 | [The keyrig super key](./08-super-key.md) | Implemented | Owner request on 2026-12-06 | Inside keyrig only. The vault record, router, panel and tests are done. |
+| P-08 | [The keyrig super key](./08-super-key.md) | Built | Owner request on 2026-12-06 | Inside keyrig only. The vault record, router, panel and tests are done. |
 | P-09 | [Themes, gradients and effects](./THEMES_PLAN.md) | Built | Owner request on 2026-12-17 | Nine themes, Obsidian default, Legacy baseline, effects and scene tokens with tests. |
 
 ## Sources that are not plans
@@ -42,4 +42,4 @@ These files collect the plans that exist in the repository and the reference fol
 1. Keep one plan in one file.
 2. Name the requirement ID in each work item and test.
 3. Do not mark a plan as built until a test or a manual check proves it.
-4. Update `WORKLOG.md` and `DOC_MAP.md` when a plan changes state.
+4. Update `DOC_MAP.md` when a plan changes state.

@@ -183,6 +183,28 @@ and no token.
 | PV-01 the offline shell caches only the shell and static assets | `offline.test.ts`: all cases; `e2e/offline.spec.ts`: a production preview reloads while offline and keeps a saved theme |
 | UX-06 the nine themes, effects and scene tokens | `themes.test.ts`, `themeTransition.test.ts`, `sceneTheme.test.ts`, `sceneMotion.test.ts`, `themeInit.test.ts`, `fx.test.ts`, `settings.test.ts`, `vaultScene.test.ts`, `appearance.test.ts`; `e2e/themes.spec.ts`, `e2e/themes-review.spec.ts` |
 
+## Audit fixes (2026-12-26)
+
+| Rule | Test |
+|---|---|
+| P5-01 and P5-09 the CSP keeps the known hosts and blocks inline script | `apps/web/src/lib/csp.test.ts`: "P5-01 and P5-09 the Content-Security-Policy keeps the known hosts" |
+| P5-02 block mapped metadata, trailing-dot metadata and mapped loopback | `packages/providers/src/tests/manifest.test.ts`: "blocks mapped metadata, trailing-dot metadata and mapped loopback (P5-02)" |
+| P5-03 scan the FreeLLMAPI prefix and each secret field | `sites-preview/backend.test.mjs`: "scans the FreeLLMAPI prefix and the full secret field list (P5-03)"; `redact-and-errors.test.ts`: "masks the %s field in structured data (P5-03)"; `publish.test.ts`: "rejects a FreeLLMAPI key in a script (P5-03)" |
+| P5-04 sum retry usage and report failed-call usage | `packages/core/src/tests/chat.test.ts`: "sums the usage and the cost of a retried empty reply (P5-04)"; "emits the known usage before a stream error (P5-04)"; "emits the known usage before a filtered reply error (P5-04)" |
+| P5-05 refuse the last-owner demotion in one SQL statement | `sites-preview/d1.test.mjs`: "keeps one owner when two owner demotions run at once (P5-05)"; `backend.test.mjs`: "refuses a role change when the atomic store rejects it (P5-05)" |
+| P5-06 stop reading a chunked body at the limit | `sites-preview/backend.test.mjs` and `githubRelay.test.mjs`: "stops reading a chunked body at the limit (P5-06)"; `hosted.test.mjs`: "stops reading a chunked unlock form at the limit (P5-06)" and "stops reading a chunked chat body at the limit (P5-06)" |
+| P5-07 lock an address after repeated wrong hosted codes | `sites-preview/hosted.test.mjs`: "locks an address after repeated wrong codes (P5-07)"; "keeps the lock after parallel wrong codes (P5-07)"; "clears the failure count after a correct code (P5-07)" |
+| P5-08 change the service worker cache name each build | `apps/web/src/lib/swVersion.test.ts`: "P5-08 a new build gets a new service worker cache name"; `offline.test.ts`: "drops an old shell when a new build id deploys (P5-08)"; "does not intercept or cache another same-origin path (P5-08)" |
+| N-01 keep the account password and still scan it | `packages/shared/src/tests/backend.test.ts`: "keeps the account password that the account route needs (N-01)"; "still drops an account whose password looks like a provider key (N-01)" |
+| N-02 ask for a key only when authType is api-key | `manifest.test.ts`: "N-02 a provider needs a key only when authType is api-key"; `chatRoute.test.ts`: "N-02 only an api-key provider needs a key" |
+| N-03 restore a saved route without a key when the provider allows it | `apps/web/src/lib/chatRoute.test.ts`: "N-03 restore a saved route without a saved key when the provider allows it" |
+| N-04 send the setup token on sign-up only | `apps/web/src/services/backendClient.test.ts`: "N-04 the first-owner setup token travels on sign-up only"; `uiWiring.test.ts`: "offers the setup token on the backend sign-up form (N-04)" |
+| N-05 check the vault generation again after encryption | `packages/core/src/tests/vault.test.ts`: "refuses a write that races another tab during encryption (N-05)" |
+| N-06 require an owner/repo before the commit switch turns on | `apps/web/src/stores/connections.test.ts`: "refuses the commit switch until the repository is owner/repo (N-06)"; `uiWiring.test.ts`: "checks the repository before the commit switch turns on (N-06)" |
+| N-07 keep the fetch receiver in a proxy | `packages/shared/src/tests/fetch.test.ts`: "N-07 bindFetch keeps a valid receiver" |
+| N-08 retry a failed Google script load | `apps/web/src/services/oauth.test.ts`: "N-08 a failed Google script load can retry" |
+| N-09 import only one tool JSON object | `apps/web/src/lib/toolImport.test.ts`: "N-09 a tool import must be one JSON object"; `uiWiring.test.ts`: "routes the tool import through the parser that refuses non-objects (N-09)" |
+
 ## Offline start check (PV-01)
 
 The automated check builds the app, starts a preview on port 5200, loads it twice so the worker controls
