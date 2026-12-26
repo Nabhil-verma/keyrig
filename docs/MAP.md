@@ -18,12 +18,13 @@ add a new file to the top of a `src` folder.
 | The key vault | `packages/core/src/keys/vault.ts` |
 | The super key record and router helpers | `packages/core/src/keys/superKey.ts` |
 | The agent loop | `packages/core/src/agent/agent.ts` |
-| The known bugs | `BUGS.md` |
+| The documents and their state | `DOC_MAP.md` |
+| The Phase 5 audit | `docs/archive/BUGS.md` |
 
 ## The repository
 
 ```text
-keyrig code/
+keyrig-code/
 ├── apps/
 │   └── web/                    The browser app (React, Vite, Framer Motion)
 │       ├── public/             Brand files, fonts and the manifest
@@ -33,9 +34,10 @@ keyrig code/
 │   ├── shared/                 Error contract, redaction and schema versions
 │   ├── providers/              Manifests, catalog, cost, errors and wire formats
 │   └── core/                   Key vault, accounts, roles, tools and chat
-├── BUGS.md                     The Phase 5 bug report
-├── docs/                       Architecture, this map, the audit, the plans and the tests
+├── DOC_MAP.md                  The map of the documents
+├── docs/                       Architecture, maps, security, style, tests and plans
 ├── e2e/                        The Playwright browser tests
+├── sites-preview/              The optional Worker: static host, hosted model, backend and GitHub relay
 └── tools/                      The layer check and the two local test servers
 ```
 
@@ -61,10 +63,11 @@ This is the short list. A new person can find a folder here in one step. Generat
 | `apps/web/public/brand/` | The keyrig brand SVGs and the social card. |
 | `apps/web/public/fonts/` | The bundled Inter and JetBrains Mono files. |
 | `apps/web/src/` | The app source root and the Vite type declarations. |
-| `apps/web/src/app/` | The shell: the entry, the routes, the page host and the workspace screen. |
+| `apps/web/src/app/` | The shell: the entry, the routes, the page host, the workspace screen and the settings screen. |
+| `apps/web/src/app/settings/` | The signed-in settings page with its six sections. |
 | `apps/web/src/app/workspace/` | One large part of the workspace screen in each file. |
-| `apps/web/src/pages/` | The six public pages. |
-| `apps/web/src/pages/settings/` | One settings section in each file. |
+| `apps/web/src/pages/` | The five public pages. |
+| `apps/web/src/pages/settings/` | One settings section component in each file. |
 | `apps/web/src/components/` | Workspace panels, cards and drawers. |
 | `apps/web/src/components/scene/` | The three.js renderers that load on demand. |
 | `apps/web/src/components/ui/` | Brand marks, the lockup and the icon set. |
@@ -105,8 +108,8 @@ The package tests live in `src/tests/`.
 ```text
 src/
 ├── vite-env.d.ts
-├── app/            The shell: the entry point, the routes and the page host
-├── pages/          The six public pages
+├── app/            The shell: the entry point, the routes, the workspace and the settings page
+├── pages/          The five public pages and the settings section components
 ├── components/     The workspace panels, cards and the ui/ primitives
 ├── stores/         Saved state in this browser
 ├── services/       Calls that leave the app
@@ -123,6 +126,7 @@ src/
 | `SiteChrome.tsx` | The shared header and footer of the public pages. |
 | `router.tsx` | The history router: the `Route` type, `useRoute`, `navigate` and `Link`. |
 | `WorkspaceScreen.tsx` | The `/app` workspace. It connects the route, chat, spend and settings hooks. |
+| `settings/SettingsScreen.tsx` | The signed-in `/app/settings` page and its six sections. |
 
 ### app/workspace/
 
@@ -130,7 +134,6 @@ The workspace screen keeps each large part of its layout in one file here.
 
 | File | What it does |
 |---|---|
-| `WorkspaceHeader.tsx` | The top bar: the brand, the view tabs, the cost and the sign-out button. |
 | `ThreadRail.tsx` | The left rail: the saved chats, the budget meter and the setup links. |
 | `RoutePopover.tsx` | The route popover with the profile panel. |
 | `Inspector.tsx` | The right column: the outbound facts, the files and the tool record. |
@@ -150,10 +153,9 @@ The workspace screen keeps each large part of its layout in one file here.
 | `HomePage.tsx` | The landing page: the hero rig, the routing scene and the call to action. |
 | `ProvidersPage.tsx` | The sixteen built-in providers and their abilities. |
 | `SecurityPage.tsx` | The product rules and the vault rules. |
-| `SettingsPage.tsx` | `/settings`: the page shell and the section list. |
 | `MarketplacePage.tsx` | `/marketplace`: the published tools, the publish form and the install warning (Phase 4). |
 | `RequestsPage.tsx` | `/requests`: the feature requests, the votes, the status and the local copy (Phase 5). |
-| `settings/` | One file for each settings section, with `Section.tsx` as the wrapper. The sections are Profile, Appearance, Tools, Keys, App, Guardrails, Skills, Connectors and Plugins. |
+| `settings/` | The section components: Profile, Appearance, Tools, App, Guardrails, Skills, Connectors and Plugins, with `Section.tsx` as the wrapper. |
 
 ### components/
 
@@ -173,7 +175,6 @@ Each component shows one part of a screen.
 | `OutboundPanel.tsx` | The inspector: what leaves the device and the spend of the day. |
 | `ProfilePanel.tsx` | The profile: provider, model, key, base URL and budget. |
 | `RolesPanel.tsx` | The role list and the role assignment. |
-| `Shelf.tsx` | The setup drawer with the keys, the super keys, the profile and the roles. |
 | `ThemeBackdrop.tsx` | The fixed theme glow, grid and grain layers behind every page (BR-01, UX-06). |
 | `ThemeFx.tsx` | The cursor and click effects canvas. It is off for touch, reduced motion and delete controls (BR-02, UX-06). |
 | `ThemePicker.tsx` | The nine theme cards with arrow-key selection (UX-06). |
@@ -244,18 +245,21 @@ These files are pure helpers. They save nothing and they render nothing.
 |---|---|
 | `autoLock.ts` | The idle and hidden-tab rules for the vault lock (B8 #4). |
 | `chatTurnHelpers.ts` | The error shape helper, the sent-text filter and the key read. |
+| `chatRoute.ts` | Restore a saved route for a provider that needs no key (N-03). |
 | `composerTokens.ts` | Parse `@` and `/` in the composer and add a file to the prompt (CX-04). |
 | `dashboard.ts` | The pure parts of the Home dashboard: the recent chats, the arena runs and the week cost (CO-02, UX-01). |
 | `keyModel.ts` | The one 3D key model. The hero plate and the vault scene build the same key (BR-02). |
 | `marketplace.ts` | The published tool to a definition and the install check (PR-01, MC-05). |
 | `streak.ts` | The local streak record and the run (Phase 6, PR-05). |
 | `deltaBuffer.ts` | Join the stream deltas into one render for each frame (PV-08). |
+| `devProxy.ts` | Send FreeLLMAPI calls through the Vite dev proxy (PV-02). |
 | `modelOptions.ts` | Merge the provider list and the catalog into the picker list (PV-11). |
 | `motion.ts` | The shared motion variants and the ease-out curve. |
 | `contrast.ts` | WCAG contrast helpers for the theme and custom accent checks (UX-06). |
 | `fx.ts` | Cursor and click effect data and pure particle math (BR-02, UX-06). |
 | `palettes.ts` | The nine theme ids, names, modes and arrow-key order (BR-01, UX-06). |
 | `sceneTheme.ts` | Read scene colours from theme tokens and watch for theme changes (BR-01, UX-06). |
+| `sceneMotion.ts` | Combine the app motion setting and system reduced motion for scenes (BR-01, UX-06). |
 | `theme.ts` | Read and apply the theme. |
 | `themeTransition.ts` | The circular View Transitions theme reveal (UX-06). |
 | `pendingPrompt.ts` | Hand one prompt from the settings page to the composer. |
@@ -264,6 +268,8 @@ These files are pure helpers. They save nothing and they render nothing.
 | `browserStorage.ts` | Check `localStorage` and fall back to memory storage. |
 | `trimMessages.ts` | Drop the oldest exchanges of a long chat and keep the failed turn (ER-04). |
 | `turnRetry.ts` | The retry mode and the tool-run record of one turn (PV-08, PV-09). |
+| `toolImport.ts` | Parse an imported tool from one JSON object (N-09). |
+| `swVersion.ts` | Stamp the build id into the service worker cache name (P5-08). |
 | `uiTypes.ts` | The `UIMessage` and `ArenaResult` types and `newId`. |
 | `vaultScene.ts` | The pure layout and animation values for the vault scene. |
 
@@ -350,7 +356,7 @@ package.
 |---|---|---|
 | A public page | `apps/web/src/pages/` | `app/router.tsx` and `app/Site.tsx` |
 | A part of the workspace screen | `apps/web/src/app/workspace/` | `WorkspaceScreen.tsx` imports it |
-| A settings section | `apps/web/src/pages/settings/` | `SettingsPage.tsx` shows it |
+| A settings section | `apps/web/src/pages/settings/` | `SettingsScreen.tsx` shows it |
 | A workspace panel or card | `apps/web/src/components/` | The screen that shows it |
 | A brand primitive or an icon | `apps/web/src/components/ui/` | Nothing |
 | A saved record in the browser | `apps/web/src/stores/` | Add a schema version and a test file |
@@ -373,7 +379,7 @@ package.
 | `tools/fake-provider.mjs` | The local provider for a test with no key. Port 8788. |
 | `tools/fake-mcp.mjs` | The local MCP server for a test. Port 8789. |
 | `tools/make-og-card.mjs` | Draw `public/brand/og-card.png` with no dependency. |
-| `docs/` | Current documents: architecture, map, product rules, security, style, glossary, test plan, brand, connections, decisions, roles, agent tools and the Windows plans. |
-| `docs/archive/` | Dated records: the audit from 2026-12-06 and the old desktop note. |
+| `docs/` | Current documents: architecture, maps, product rules, security, style, glossary, test plan, brand, connections, decisions, roles, agent tools, UI system and the Windows plans. |
+| `docs/archive/` | Dated records: the old audits, reports, UI plan, work log and desktop note. |
 | `docs/design/` | Design records: the hosted model design and the theme screenshots. |
 | `docs/plans/` | One plan for each item that is not executed. Start at `docs/plans/README.md`. |

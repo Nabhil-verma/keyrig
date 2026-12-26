@@ -1,6 +1,6 @@
 # P-08: The keyrig super key
 
-State: implemented
+State: Built
 Date: 2026-12-06
 Source: owner request on 2026-12-06
 Rules: PR-01, PR-02, PR-03, PR-04, D-04, D-21, D-22
@@ -158,7 +158,7 @@ separate pool budget row. The member label and model on the answer are the sourc
 
 Done: `packages/core/src/tests/superKey.test.ts` has 12 tests for the vault record, the order,
 the failover, the cooldown, the permissions, the limits, the route metadata and the helper
-functions. The store tests add 2 more cases. The full suite has 631 tests in 65 files.
+functions. The store tests add 2 more cases. The full suite passes.
 
 ## 9. Not in this plan
 

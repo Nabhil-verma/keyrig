@@ -113,7 +113,7 @@ binding and no secret.
 - `sites-preview/hosted.test.mjs`: the hosted salt requirement and the hosted session.
 - `npm run check:layers`: the guards stay in `shared` and `core`, and neither imports a higher layer.
 
-## Threat model (2026-11-04)
+## Threat model
 
 ### What keyrig protects
 
@@ -145,7 +145,7 @@ binding and no secret.
 - XSS in the app itself. The CSP helps, and script sources are limited to the site and
   `https://accounts.google.com`. The app has no nonce-based policy.
 
-### Changes in this pass
+### Security fixes
 
 - B1. The vault stores the work factor that opened it. `persist` writes that value, `changePassphrase`
   writes the build default, and an old count is upgraded at unlock. A count outside 1,000 to 2,000,000 is

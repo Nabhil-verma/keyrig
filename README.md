@@ -163,9 +163,9 @@ The script `npm run check:layers` validates the layer import rules on every test
 
 ---
 
-## Security changes (2026-11-04)
+## Security fixes
 
-The latest pass closed nine audited bugs (B1 to B8 and B10) and added backlog items #1 to #10. The
+The 2026-11-04 pass closed nine audited bugs (B1 to B8 and B10) and added backlog items #1 to #10. The
 important changes:
 
 - The vault keeps the PBKDF2 count that opened it, so a write can no longer lock the keys out (B1).
@@ -184,7 +184,9 @@ important changes:
 - The first-run and vault-unlock stage shows a small 3D key and link (#10). The scene is skippable, keeps
   a still frame under reduced motion and stops while the tab is hidden.
 
-See [docs/SECURITY.md](docs/SECURITY.md) for the threat model.
+The 2026-12-26 pass closed the Phase 5 audit findings (P5-01 to P5-09 and N-01 to N-09). See
+[docs/SECURITY.md](docs/SECURITY.md) for the current protections and [docs/TEST_PLAN.md](docs/TEST_PLAN.md)
+for the tests.
 
 ---
 
@@ -196,7 +198,7 @@ Run the full test suite with one command:
 npm test
 ```
 
-The suite runs **631 tests in 65 files**. It replays recorded provider traffic. It needs no network and
+The suite runs **788 tests in 81 files**. It replays recorded provider traffic. It needs no network and
 no key. It covers the vault, the providers, the core, the guard prompt, the budget, the app stores, the
 tool sandbox, the backend and the offline shell.
 
@@ -272,7 +274,10 @@ Follow these contribution guidelines:
 | [docs/CONNECTIONS.md](docs/CONNECTIONS.md)     | Google account recovery and GitHub device-flow integration.             |
 | [docs/DECISIONS.md](docs/DECISIONS.md)         | Architecture decision records and product rationale.                    |
 | [docs/INSPIRED_BY.md](docs/INSPIRED_BY.md)     | Open-source inspirations for keyrig.                                    |
-| [docs/archive/](docs/archive/)                 | Dated records. The audit from 2026-12-06 and the old desktop note.      |
+| [docs/BRAND.md](docs/BRAND.md)                 | Brand colors, fonts, logo geometry and rules.                            |
+| [docs/UI_SYSTEM.md](docs/UI_SYSTEM.md)         | Design tokens, spacing, type, color and component rules.                 |
+| [DOC_MAP.md](DOC_MAP.md)                       | Map of the repository documents and their state.                        |
+| [docs/archive/](docs/archive/)                 | Dated records. The old audits, plans, reports and the desktop note.     |
 | [docs/design/](docs/design/)                   | Design records, such as the hosted model design.                        |
 | [docs/plans/](docs/plans/)                     | Plans that are not executed.                                            |
 
