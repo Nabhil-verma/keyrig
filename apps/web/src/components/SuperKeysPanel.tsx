@@ -6,6 +6,7 @@ import {
   ROLE_LABELS,
   checkPoolBaseUrl,
   isSuperKeyConfig,
+  preservedMemberModels,
   type KeyVault,
   type KeyView,
   type PoolStrategy,
@@ -213,6 +214,10 @@ export function SuperKeysPanel({
       }
       baseUrls[id] = rawBaseUrl;
     }
+    const previousMembers =
+      editingId === null
+        ? undefined
+        : pools.find((pool) => pool.id === editingId)?.pool?.members;
     const members = memberIds.flatMap((id, index) => {
       const key = memberKey(id);
       if (key === undefined) {
@@ -224,7 +229,7 @@ export function SuperKeysPanel({
           keyId: key.id,
           providerId: key.providerId,
           priority: index,
-          models: "all" as const,
+          models: preservedMemberModels(previousMembers, key.id),
           ...(baseUrl !== undefined ? { baseUrl } : {}),
         },
       ];
