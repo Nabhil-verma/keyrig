@@ -67,7 +67,7 @@ All 15 files were restored from git HEAD on 2026-12-06. The table records the up
 
 Fix these items from `docs/archive/AUDIT-2026-12-06.md` section 7 before a release.
 
-1. (Done) Remove the merge markers from `README.md`. Keep one test paragraph. State the current count: 631 tests in 65 files.
+1. (Done) Remove the merge markers from `README.md`. Keep one test paragraph. State the dated baseline: 631 tests in 65 files.
 2. (Done) Restore and update the docs.
 3. (Done) Update `AGENTS.md`:
    - Remove budgets, MCP and the coding agent from the "not built" list.
