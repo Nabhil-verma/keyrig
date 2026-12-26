@@ -141,3 +141,28 @@ describe("D-07 an owner changes a role through the account field", () => {
     expect(body.account).toEqual({ username: "bob", role: "member" });
   });
 });
+
+describe("N-04 the first-owner setup token travels on sign-up only", () => {
+  it("sends the setup token header on sign-up and not on sign-in", async () => {
+    const { calls, fetchImpl } = fakeFetch(200, { account: { username: "alice", role: "owner" } });
+    const client = createBackendClient(fetchImpl);
+
+    await client.signUp("alice", "correct-horse", "setup-token-1234");
+    await client.signIn("alice", "correct-horse");
+
+    const signUpHeaders = calls[0]?.init?.headers as Record<string, string>;
+    expect(signUpHeaders["x-keyrig-setup-token"]).toBe("setup-token-1234");
+    const signInHeaders = calls[1]?.init?.headers as Record<string, string>;
+    expect(signInHeaders["x-keyrig-setup-token"]).toBeUndefined();
+  });
+
+  it("sends no setup token header when the token is empty", async () => {
+    const { calls, fetchImpl } = fakeFetch(200, { account: { username: "bob", role: "viewer" } });
+    const client = createBackendClient(fetchImpl);
+
+    await client.signUp("bob", "correct-horse");
+
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers["x-keyrig-setup-token"]).toBeUndefined();
+  });
+});

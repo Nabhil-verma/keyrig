@@ -105,6 +105,36 @@ describe("D-24 the GitHub relay", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("stops reading a chunked body at the limit (P5-06)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const chunk = "x".repeat(1_000);
+    const totalChunks = 6;
+    let pulled = 0;
+    let index = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (index >= totalChunks) {
+          controller.close();
+          return;
+        }
+        index += 1;
+        pulled += chunk.length;
+        controller.enqueue(new TextEncoder().encode(chunk));
+      },
+    });
+    const request = new Request("https://keyrig.test/api/github/device/code", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: stream,
+      duplex: "half",
+    });
+    const response = await worker.fetch(request, { GITHUB_CLIENT_ID: "Ov23li" });
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(totalChunks * chunk.length);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("turns a GitHub failure and a bad answer into one JSON error", async () => {
     vi.stubGlobal("fetch", async () => json({ error: "Not Found" }, 404));
     const refused = await worker.fetch(post("/api/github/device/code", { client_id: "bad" }), {

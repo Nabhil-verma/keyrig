@@ -12,7 +12,7 @@ import {
   signUp,
   validateUsername,
 } from "../identity/accounts";
-import { VAULT_STORAGE_KEY } from "../keys/vault";
+import { VAULT_GENERATION_KEY, VAULT_STORAGE_KEY } from "../keys/vault";
 
 const PASSWORD = "correct horse battery staple";
 const SECRET = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
@@ -106,6 +106,27 @@ describe("sign up", () => {
   it("refuses an invalid username", async () => {
     const error = await failureOf(signUp({ ...options(), username: "ab", password: PASSWORD }));
     expect(error.code).toBe("invalid_username");
+  });
+
+  it("removes the new vault when the account list write fails (note 2)", async () => {
+    const storage = createMemoryStorage();
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (key === ACCOUNTS_STORAGE_KEY) {
+        throw new Error("full");
+      }
+      setItem(key, value);
+    };
+    const error = await failureOf(
+      signUp({ ...options(storage), username: "alice", password: PASSWORD }),
+    );
+    expect(error.code).toBe("storage_write_failed");
+    storage.setItem = setItem;
+    const vaultStore = accountStorage(storage, "alice");
+    expect(vaultStore.getItem(VAULT_STORAGE_KEY)).toBeNull();
+    expect(vaultStore.getItem(VAULT_GENERATION_KEY)).toBeNull();
+    const again = await signUp({ ...options(storage), username: "alice", password: PASSWORD });
+    expect(again.username).toBe("alice");
   });
 });
 

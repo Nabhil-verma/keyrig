@@ -147,20 +147,39 @@ describe("D-07 the D1 store keeps the backend rows", () => {
     expect(await store.sessionOwner("new", now)).toBeNull();
   });
 
-  it("upserts a tool vote for the same account", async () => {
+  it("upserts a tool vote for the same account and refuses an unknown tool", async () => {
     const { database, store } = openStore();
-    await store.saveVote({
-      username: "alice",
-      toolId: "tool-1",
-      up: true,
-      createdAt: "2026-11-04T00:00:00.000Z",
-    });
-    await store.saveVote({
-      username: "alice",
-      toolId: "tool-1",
-      up: false,
-      createdAt: "2026-11-04T00:01:00.000Z",
-    });
+    await store.listTools(1);
+    await database
+      .prepare(
+        "INSERT INTO backend_tools (id, name, publisher, risk, description, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .bind("tool-1", "lint", "alice", "read", "Lint one file.", "2026-11-04T00:00:00.000Z")
+      .run();
+    expect(
+      await store.saveVote({
+        username: "alice",
+        toolId: "tool-1",
+        up: true,
+        createdAt: "2026-11-04T00:00:00.000Z",
+      }),
+    ).toBe(true);
+    expect(
+      await store.saveVote({
+        username: "alice",
+        toolId: "tool-1",
+        up: false,
+        createdAt: "2026-11-04T00:01:00.000Z",
+      }),
+    ).toBe(true);
+    expect(
+      await store.saveVote({
+        username: "alice",
+        toolId: "missing",
+        up: true,
+        createdAt: "2026-11-04T00:01:00.000Z",
+      }),
+    ).toBe(false);
 
     const [vote] = await rows(
       database,
@@ -169,5 +188,22 @@ describe("D-07 the D1 store keeps the backend rows", () => {
       "tool-1",
     );
     expect(vote.up).toBe(0);
+  });
+
+  it("keeps one owner when two owner demotions run at once (P5-05)", async () => {
+    const { store } = openStore();
+    await store.createAccount({ username: "alice", password: "hash-a" });
+    await store.createAccount({ username: "bob", password: "hash-b" });
+    await store.createAccount({ username: "carol", password: "hash-c" });
+
+    expect(await store.setRole("alice", "viewer")).toBe(false);
+    expect(await store.ownerCount()).toBe(1);
+    expect(await store.setRole("bob", "owner")).toBe(true);
+    const results = await Promise.all([
+      store.setRole("alice", "viewer"),
+      store.setRole("bob", "viewer"),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await store.ownerCount()).toBe(1);
   });
 });

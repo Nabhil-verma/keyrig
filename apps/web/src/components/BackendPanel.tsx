@@ -30,6 +30,7 @@ export function BackendPanel() {
   const [formMode, setFormMode] = useState<"sign-in" | "sign-up">("sign-up");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
@@ -85,11 +86,12 @@ export function BackendPanel() {
     try {
       const next =
         formMode === "sign-up"
-          ? await client.signUp(username, password)
+          ? await client.signUp(username, password, setupToken)
           : await client.signIn(username, password);
       setAccount(next);
       setMode("signed-in");
       setPassword("");
+      setSetupToken("");
       await loadRoles(next.role);
     } catch (caught) {
       setError(messageOf(caught));
@@ -208,6 +210,21 @@ export function BackendPanel() {
               Use a password that is not your vault passphrase. keyrig stores only a salt and a hash.
             </p>
           </div>
+          {formMode === "sign-up" ? (
+            <div className="field">
+              <label htmlFor="backend-setup-token">Setup token (new site only)</label>
+              <input
+                id="backend-setup-token"
+                className="input mono"
+                type="password"
+                value={setupToken}
+                autoComplete="off"
+                maxLength={200}
+                onChange={(event) => setSetupToken(event.target.value)}
+              />
+              <p className="hint">Paste the setup token for a new site. The site owner has this token.</p>
+            </div>
+          ) : null}
           {error ? (
             <p className="inline-error" role="alert">
               {error}

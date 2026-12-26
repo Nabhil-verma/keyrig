@@ -1,5 +1,5 @@
 import { providerStreamError } from "../wire/classify";
-import { isAbortError, readNdjson } from "../wire/sse";
+import { assertAnswerSize, isAbortError, readNdjson } from "../wire/sse";
 import type { StreamHandlers, StreamState } from "../wire/types";
 import { emptyStreamState } from "./openai";
 
@@ -26,11 +26,13 @@ export async function readOllamaStream(
       const text = line.message?.content;
       if (typeof text === "string" && text.length > 0) {
         state.text += text;
+        assertAnswerSize(state.text, state.reasoning);
         handlers.onDelta?.(text);
       }
       const thinking = line.message?.thinking;
       if (typeof thinking === "string" && thinking.length > 0) {
         state.reasoning += thinking;
+        assertAnswerSize(state.text, state.reasoning);
         handlers.onReasoningDelta?.(thinking);
       }
       if (line.done === true) {
@@ -40,6 +42,7 @@ export async function readOllamaStream(
           inputTokens: line.prompt_eval_count ?? 0,
           outputTokens: line.eval_count ?? 0,
         };
+        handlers.onUsage?.(state.usage);
       }
     });
   } catch (error) {

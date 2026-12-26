@@ -6,7 +6,7 @@ import {
   type KeyVault,
 } from "@keyrig/core";
 import { KeyrigError, type StorageLike } from "@keyrig/shared";
-import { writeConnections, type AccountConnections } from "../stores/connections";
+import { commitPermitProblem, writeConnections, type AccountConnections } from "../stores/connections";
 import { pollGithubToken, readGithubLogin, requestGoogleIdToken, startGithubDevice } from "../services/oauth";
 import { readOAuthConfig, writeOAuthConfig } from "../stores/oauthConfig";
 import { AGENT_RISK_VERSION, writeAgentSettings } from "../stores/toolSettings";
@@ -139,6 +139,11 @@ export function ConnectionsPanel({ vault, connections, store, onChanged }: Conne
     }
     if (!agree) {
       setError("Read the risks, then mark the box.");
+      return;
+    }
+    const problem = commitPermitProblem(repo);
+    if (problem !== null) {
+      setError(problem);
       return;
     }
     writeAgentSettings({ acknowledgedVersion: AGENT_RISK_VERSION });

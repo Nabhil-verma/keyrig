@@ -1,4 +1,4 @@
-import { normalizeRecoveryEmail } from "@keyrig/core";
+import { normalizeRecoveryEmail, parseRepo } from "@keyrig/core";
 import { readStoredDocument, writeStoredDocument, type StorageLike } from "@keyrig/shared";
 
 /**
@@ -41,6 +41,20 @@ function gmailOrNull(value: unknown): string | null {
   }
 }
 
+/** N-06: the reason the commit switch cannot turn on, or null when it can. */
+export function commitPermitProblem(repo: string): string | null {
+  const text = repo.trim();
+  if (text.length === 0) {
+    return "Add a repository as owner/repo, then turn the switch on.";
+  }
+  try {
+    parseRepo(text);
+  } catch {
+    return "Use owner/repo for the repository, then turn the switch on.";
+  }
+  return null;
+}
+
 export function normalizeConnections(input: unknown): AccountConnections {
   const source = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const login =
@@ -57,8 +71,9 @@ export function normalizeConnections(input: unknown): AccountConnections {
     githubLogin: login,
     githubRepo: repo,
     githubBranch: branch,
-    // A commit needs an account and a repository.
-    commitPermit: source.commitPermit === true && login !== null && repo.length > 0,
+    // A commit needs an account and a valid owner/repo repository.
+    commitPermit:
+      source.commitPermit === true && login !== null && commitPermitProblem(repo) === null,
   };
 }
 

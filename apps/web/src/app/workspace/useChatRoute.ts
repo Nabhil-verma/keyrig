@@ -15,6 +15,7 @@ import {
 import type { StorageLike } from "@keyrig/shared";
 import { readRoute, writeRoute } from "../../stores/routeStore";
 import { safeError } from "../../lib/chatTurnHelpers";
+import { resolveRestoredRoute, requiresApiKey } from "../../lib/chatRoute";
 import { devProxyBaseUrl } from "../../lib/devProxy";
 
 interface UseChatRouteOptions {
@@ -47,7 +48,7 @@ export function useChatRoute(options: UseChatRouteOptions) {
   const [modelsNonce, setModelsNonce] = useState(0);
 
   const manifest = (getManifest(manifests, providerId) ?? manifests[0]) as ProviderManifest;
-  const needsKey = manifest.authType !== "none";
+  const needsKey = requiresApiKey(manifest);
   const models = useMemo(() => (catalog ? modelsForProvider(catalog, providerId) : []), [catalog, providerId]);
   const catalogModel = useMemo(
     () => (catalog ? findModel(catalog, providerId, modelId) : undefined),
@@ -229,28 +230,13 @@ export function useChatRoute(options: UseChatRouteOptions) {
 
   /** Open an account on its saved route, or on the first provider. */
   const restoreRoute = (name: string, deviceKeys: KeyView[]): void => {
-    const saved = readRoute(storage, name);
-    const savedManifest = saved ? getManifest(manifests, saved.providerId) : undefined;
-    const savedKey =
-      saved !== null && savedManifest !== undefined
-        ? deviceKeys.find((key) => key.id === saved.keyId && key.providerId === savedManifest.id)
-        : undefined;
-    const first = manifests[0];
-
+    const target = resolveRestoredRoute(readRoute(storage, name), manifests, deviceKeys);
     setProviderModels([]);
     setModelsError(null);
-    if (saved !== null && savedManifest !== undefined && savedKey !== undefined) {
-      setProviderId(savedManifest.id);
-      setModelId(saved.modelId);
-      setKeyId(savedKey.id);
-      setBaseUrl(savedManifest.supportsCustomBaseUrl ? saved.baseUrl : "");
-      return;
-    }
-
-    setProviderId(first?.id ?? "openai");
-    setModelId(first?.defaultModel ?? "");
-    setKeyId(deviceKeys.find((key) => key.providerId === first?.id)?.id ?? "");
-    setBaseUrl(first?.supportsCustomBaseUrl ? first.baseUrl : "");
+    setProviderId(target.providerId);
+    setModelId(target.modelId);
+    setKeyId(target.keyId);
+    setBaseUrl(target.baseUrl);
   };
 
   const changeProvider = (next: string): void => {

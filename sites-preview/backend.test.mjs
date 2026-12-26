@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   BACKEND_FIELDS,
   FIRST_OWNER_SETUP_HEADER,
+  PBKDF2_ITERATIONS,
   resetSignInLimits,
   MAX_BODY_CHARS,
   accountProblem,
@@ -51,9 +52,15 @@ function memoryStore() {
     },
     async setRole(username, role) {
       const row = accounts.get(username);
-      if (row !== undefined) {
-        row.role = role;
+      if (row === undefined) {
+        return false;
       }
+      const owners = [...accounts.values()].filter((item) => item.role === "owner").length;
+      if (row.role === "owner" && role !== "owner" && owners <= 1) {
+        return false;
+      }
+      row.role = role;
+      return true;
     },
     async listAccounts() {
       return [...accounts.values()].map((row) => ({ username: row.username, role: row.role }));
@@ -133,7 +140,11 @@ function memoryStore() {
       }
     },
     async saveVote(vote) {
+      if (!tools.some((tool) => tool.id === vote.toolId)) {
+        return false;
+      }
       votes.set(`${vote.username}|${vote.toolId}`, { ...vote });
+      return true;
     },
   };
 }
@@ -419,7 +430,9 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
     );
 
     expect(response.status).toBe(403);
-    expect((await response.json()).error.code).toBe("setup_token_required");
+    const body = await response.json();
+    expect(body.error.code).toBe("setup_token_required");
+    expect(body.error.message).toContain("site owner");
     expect(store.accounts.size).toBe(0);
   });
 
@@ -582,9 +595,25 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
     expect(request.status).toBe(201);
     expect(store.requests[0].title).toBe("Add a cost export");
 
-    const vote = await route(post("/api/backend/votes", { votes: { toolId: "lint", up: true } }, cookie), store);
+    const published = await route(
+      post(
+        "/api/backend/tools",
+        { publishedTools: { name: "lint", risk: "read", description: "Run the linter on one file." } },
+        cookie,
+      ),
+      store,
+    );
+    const toolId = (await published.json()).tool.id;
+    const vote = await route(post("/api/backend/votes", { votes: { toolId, up: true } }, cookie), store);
     expect(vote.status).toBe(200);
-    expect(store.votes.get("alice|lint").up).toBe(true);
+    expect(store.votes.get(`alice|${toolId}`).up).toBe(true);
+
+    const unknown = await route(
+      post("/api/backend/votes", { votes: { toolId: "missing-tool", up: true } }, cookie),
+      store,
+    );
+    expect(unknown.status).toBe(404);
+    expect((await unknown.json()).error.code).toBe("tool_unknown");
   });
 
   it("lets an owner change a role and refuses a change of your own role", async () => {
@@ -784,5 +813,74 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
 
     expect(first).not.toBe(second);
     expect(await verifyPassword("correct-horse", first)).toBe(true);
+  });
+
+  it("scans the FreeLLMAPI prefix and the full secret field list (P5-03)", () => {
+    const key = `freellmapi-${"a1B2c3D4e5F6g7H8i9J0".repeat(2)}`;
+    expect(holdsKey(`use ${key}`)).toBe(true);
+    for (const name of ["client_secret", "client-secret", "refresh_token", "id_token", "x-goog-api-key"]) {
+      expect(findSecret({ publishedTools: { name: "lint", [name]: "value" } }), name).not.toBeNull();
+    }
+    expect(
+      toolProblem({
+        name: "lint",
+        description: "Lint one file.",
+        permissions: ["none"],
+        definition: {
+          name: "lint",
+          description: "Lint one file.",
+          script: `return ${key};`,
+          inputSchema: { type: "object" },
+        },
+      }),
+    ).toContain("will not publish");
+  });
+
+  it("keeps the backend password work factor inside the Workers cap (note 3)", () => {
+    expect(PBKDF2_ITERATIONS).toBeGreaterThan(0);
+    expect(PBKDF2_ITERATIONS).toBeLessThanOrEqual(100_000);
+  });
+
+  it("refuses a role change when the atomic store rejects it (P5-05)", async () => {
+    const store = memoryStore();
+    const owner = await signedUp(store, "alice");
+    const viewer = await signedUp(store, "bob");
+    expect(viewer.response.status).toBe(200);
+    store.setRole = async () => false;
+    const response = await route(
+      post("/api/backend/roles", { account: { username: "bob", role: "member" } }, owner.cookie),
+      store,
+    );
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.message).toBe("The last owner keeps the owner role.");
+    expect(store.accounts.get("bob").role).toBe("viewer");
+  });
+
+  it("stops reading a chunked body at the limit (P5-06)", async () => {
+    const store = memoryStore();
+    const totalChunks = 10;
+    const chunk = "x".repeat(5_000);
+    let pulled = 0;
+    let index = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (index >= totalChunks) {
+          controller.close();
+          return;
+        }
+        index += 1;
+        pulled += chunk.length;
+        controller.enqueue(new TextEncoder().encode(chunk));
+      },
+    });
+    const request = new Request("https://keyrig.test/api/backend/account?mode=sign-in", {
+      method: "POST",
+      headers: { "content-type": "application/json", [FIRST_OWNER_SETUP_HEADER]: "test-setup-token" },
+      body: stream,
+      duplex: "half",
+    });
+    const response = await route(request, store);
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(totalChunks * chunk.length);
   });
 });

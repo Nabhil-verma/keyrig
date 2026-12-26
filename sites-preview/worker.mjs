@@ -16,6 +16,7 @@
 // /api/github/* relays the two GitHub device-flow calls. GitHub sends no CORS
 // headers on those endpoints, so the browser cannot read the answers (D-24).
 import { backendRoute } from "./backend.mjs";
+import { readTextLimited } from "./body.mjs";
 import { githubRelayRoute } from "./githubRelay.mjs";
 import {
   MAX_BODY_CHARS,
@@ -39,16 +40,25 @@ const UPSTREAM = "https://api.cloudflare.com/client/v4/accounts";
 const NOT_SET_UP = "The hosted model is not set up on this site.";
 const SIGN_IN = "Open /hosted once to unlock the hosted model in this browser.";
 const USAGE_TABLE =
-  "CREATE TABLE IF NOT EXISTS hosted_usage (day TEXT NOT NULL, scope TEXT NOT NULL, key TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, scope, key))";
+  "CREATE TABLE IF NOT EXISTS hosted_usage (day TEXT NOT NULL, scope TEXT NOT NULL, key TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, scope, key)); CREATE TABLE IF NOT EXISTS hosted_unlock (key TEXT PRIMARY KEY, count INTEGER NOT NULL, first_at INTEGER NOT NULL, locked_until INTEGER NOT NULL)";
 
-let schema;
+/** P5-07: hosted unlock limits. One address, one window, one lock. */
+export const HOSTED_UNLOCK_WINDOW_MS = 15 * 60_000;
+export const HOSTED_UNLOCK_LOCK_MS = 15 * 60_000;
+export const HOSTED_UNLOCK_MAX_FAILURES = 10;
+const HOSTED_UNLOCK_DELAY_MS = 100;
+
+// One schema promise for each database binding, so a new test database runs it.
+const schemas = new WeakMap();
 
 function ensureSchema(db) {
+  let schema = schemas.get(db);
   if (schema === undefined) {
     schema = db.exec(USAGE_TABLE).catch((error) => {
-      schema = undefined;
+      schemas.delete(db);
       throw error;
     });
+    schemas.set(db, schema);
   }
   return schema;
 }
@@ -124,17 +134,98 @@ async function hostedPage(request, env) {
   if (!configured(env)) {
     return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
   }
+  if (env.DB === undefined || env.DB === null) {
+    return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+  }
+  const salt = saltOf(env);
+  if (salt === null) {
+    return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+  }
+  try {
+    await ensureSchema(env.DB);
+  } catch {
+    return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+  }
 
-  const form = await request.text();
-  if (form.length > 2_000) {
+  const read = await readTextLimited(request, 2_000);
+  if (read.tooLarge) {
     return html(413, unlockPage({ signedIn: false, error: "The form was too large." }));
   }
-  const code = new URLSearchParams(form).get("code") ?? "";
+  if (read.unreadable) {
+    return html(400, unlockPage({ signedIn: false, error: "keyrig could not read the form." }));
+  }
+  const code = new URLSearchParams(read.text).get("code") ?? "";
+  const address = await hashAddress(request.headers.get("cf-connecting-ip") ?? "unknown", salt);
+  const key = `unlock:${address}`;
+  const now = Date.now();
+
+  let row;
+  try {
+    row = await env.DB.prepare(
+      "SELECT count, first_at, locked_until FROM hosted_unlock WHERE key = ?",
+    )
+      .bind(key)
+      .first();
+  } catch {
+    return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+  }
+  const lockedUntil = Number(row?.locked_until ?? 0);
+  if (lockedUntil > now) {
+    const wait = Math.max(1, Math.ceil((lockedUntil - now) / 1000));
+    return html(429, unlockPage({ signedIn: false, error: "Too many tries. Wait, then try again." }), {
+      "retry-after": String(wait),
+    });
+  }
+
   if (!safeEqual(code, env.HOSTED_ACCESS_CODE)) {
+    // P5-07: count the failure in one statement, so parallel tries cannot lose counts.
+    let lockUntil = 0;
+    try {
+      const failed = await env.DB.prepare(
+        "INSERT INTO hosted_unlock (key, count, first_at, locked_until) VALUES (?, 1, ?, 0) " +
+          "ON CONFLICT(key) DO UPDATE SET " +
+          "count = CASE WHEN ? - first_at > ? THEN 1 ELSE count + 1 END, " +
+          "first_at = CASE WHEN ? - first_at > ? THEN ? ELSE first_at END, " +
+          "locked_until = CASE WHEN (CASE WHEN ? - first_at > ? THEN 1 ELSE count + 1 END) >= ? THEN ? ELSE 0 END " +
+          "RETURNING locked_until",
+      )
+        .bind(
+          key,
+          now,
+          now,
+          HOSTED_UNLOCK_WINDOW_MS,
+          now,
+          HOSTED_UNLOCK_WINDOW_MS,
+          now,
+          now,
+          HOSTED_UNLOCK_WINDOW_MS,
+          HOSTED_UNLOCK_MAX_FAILURES,
+          now + HOSTED_UNLOCK_LOCK_MS,
+        )
+        .first();
+      if (failed === null || failed === undefined) {
+        return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+      }
+      lockUntil = Number(failed.locked_until ?? 0);
+    } catch {
+      return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+    }
+    if (lockUntil > now) {
+      const wait = Math.ceil(HOSTED_UNLOCK_LOCK_MS / 1000);
+      return html(429, unlockPage({ signedIn: false, error: "Too many tries. Wait, then try again." }), {
+        "retry-after": String(wait),
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, HOSTED_UNLOCK_DELAY_MS));
     return html(401, unlockPage({ signedIn: false, error: "That code is not right." }));
   }
 
-  const session = await issueSession(saltOf(env));
+  try {
+    await env.DB.prepare("DELETE FROM hosted_unlock WHERE key = ?").bind(key).run();
+  } catch {
+    // A cleared counter is best effort. The correct code still opens the route.
+  }
+  const session = await issueSession(salt);
   return new Response(null, {
     status: 303,
     headers: { location: "/app", "set-cookie": sessionCookie(session.value), "cache-control": "no-store" },
@@ -146,19 +237,17 @@ async function hostedChat(request, env, userId) {
     return problem(503, "no_database", NOT_SET_UP);
   }
 
-  let text;
-  try {
-    text = await request.text();
-  } catch {
-    return problem(400, "unreadable_body", "keyrig could not read the request body.");
-  }
-  if (text.length > MAX_BODY_CHARS) {
+  const read = await readTextLimited(request, MAX_BODY_CHARS);
+  if (read.tooLarge) {
     return problem(413, "body_too_large", `The request is larger than ${MAX_BODY_CHARS} characters.`);
+  }
+  if (read.unreadable) {
+    return problem(400, "unreadable_body", "keyrig could not read the request body.");
   }
 
   let body;
   try {
-    body = JSON.parse(text);
+    body = JSON.parse(read.text);
   } catch {
     return problem(400, "invalid_json", "The request body is not valid JSON.");
   }

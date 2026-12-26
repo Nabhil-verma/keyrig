@@ -180,7 +180,7 @@ and no token.
 | B7 the migration moves old names and deletes nothing | `d1-migration.test.mjs`: both cases |
 | B10 no session secret means no backend | `backend.test.mjs`: "B10 refuses every call when the session secret is missing" |
 | B10 no hosted salt means no hosted session | `hosted.test.mjs`: "B10 refuses the hosted sign-in without a long salt" |
-| PV-01 the offline shell caches only the shell | `offline.test.ts`: all cases; `e2e/offline.spec.ts`: a production preview reloads while offline and keeps a saved theme |
+| PV-01 the offline shell caches only the shell and static assets | `offline.test.ts`: all cases; `e2e/offline.spec.ts`: a production preview reloads while offline and keeps a saved theme |
 | UX-06 the nine themes, effects and scene tokens | `themes.test.ts`, `themeTransition.test.ts`, `sceneTheme.test.ts`, `sceneMotion.test.ts`, `themeInit.test.ts`, `fx.test.ts`, `settings.test.ts`, `vaultScene.test.ts`, `appearance.test.ts`; `e2e/themes.spec.ts`, `e2e/themes-review.spec.ts` |
 
 ## Offline start check (PV-01)
@@ -193,8 +193,8 @@ For a manual check with a real deploy:
 1. Run `npm run build`.
 2. Run `npm run preview --workspace @keyrig/web`.
 3. Open `http://127.0.0.1:5199/app` once and sign in.
-4. In the browser developer tools, open Application, Cache Storage. The cache `keyrig-shell-v3` holds
-   `/`, `/index.html`, `/theme-init.js` and `/manifest.webmanifest` only. It holds no `/api/` response.
+4. In the browser developer tools, open Application, Cache Storage. The cache `keyrig-shell-<build id>`
+   holds the shell files and static assets only. It holds no `/api/` response.
 5. Set the network to Offline and reload. The app shell renders.
 6. Deploy a new build and reload twice. The cache name changes and the old cache is gone.
 
@@ -255,8 +255,8 @@ What the workspace suite proved:
 - The arena sends one prompt to two models and moves the chosen answer to the chat.
 - Replace changes the last four characters. Delete removes the key after the confirmation.
 - Sign-out locks the workspace. A wrong password fails. The right password opens the saved keys.
-- A second account starts as a viewer without key or route access. The owner grants the member role.
-  The member then has the route access and the roles panel stays hidden.
+- A second account starts as a viewer. It keeps the key and route access, but it cannot change roles.
+  The owner grants the member role. The roles panel stays hidden for both roles.
 - A reload signs out and keeps the account and the vault.
 - No page overflows sideways at 390 px.
 

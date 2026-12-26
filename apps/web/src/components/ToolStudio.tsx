@@ -15,6 +15,7 @@ import {
   type ToolEntry,
   type ToolPermission,
 } from "@keyrig/core";
+import { parseToolImport } from "../lib/toolImport";
 import { getToolRegistry } from "../stores/toolStore";
 import { browserToolWorker } from "../services/toolSandbox";
 import { ToolWarningDialog, type ToolWarningRequest } from "./ToolWarningDialog";
@@ -223,20 +224,12 @@ export function ToolStudio() {
   };
 
   const importTool = (): void => {
-    let parsed: { name?: unknown; permissions?: unknown } = {};
-    try {
-      parsed = JSON.parse(importText) as { name?: unknown; permissions?: unknown };
-    } catch {
-      setError("The import text is not JSON.");
+    const parsed = parseToolImport(importText);
+    if (!parsed.ok) {
+      setError(parsed.message);
       return;
     }
-    const name = typeof parsed.name === "string" ? parsed.name : "imported tool";
-    const permissions = Array.isArray(parsed.permissions)
-      ? (parsed.permissions.filter((item): item is ToolPermission =>
-          TOOL_PERMISSIONS.includes(item as (typeof TOOL_PERMISSIONS)[number]),
-        ) as ToolPermission[])
-      : [];
-    openWarning("Import a tool", name, permissions.length > 0 ? permissions : ["none"], "Import the tool", () => {
+    openWarning("Import a tool", parsed.value.name, parsed.value.permissions, "Import the tool", () => {
       registry.importTool(importText, OK);
       setImportText("");
       setNote("The tool is imported and off. keyrig never runs an imported tool on its own.");

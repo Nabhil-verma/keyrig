@@ -74,7 +74,9 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /(?<=(?:x-api-key|x-goog-api-key)["']?\s*[:=]\s*["']?)[A-Za-z0-9._-]{8,}/gi,
 ];
 
-const SENSITIVE_KEYS = /^(authorization|api[-_]?key|apikey|key|token|access[-_]?token|secret|password|passphrase|x-api-key)$/i;
+/** Field names that hold a credential. The backend and the publish scan share this list. */
+export const SENSITIVE_KEY_NAME =
+  /^(authorization|api[-_]?key|apikey|key|token|access[-_]?token|refresh[-_]?token|id[-_]?token|client[-_]?secret|secret|password|passphrase|x-api-key|x-goog-api-key)$/i;
 
 function maskRegistered(text: string, secrets: Iterable<string> | undefined): string {
   if (!secrets) {
@@ -132,7 +134,7 @@ export function redactDeep<T>(value: T, options: RedactOptions = {}, seen = new 
 
     const output: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      if (SENSITIVE_KEYS.test(key) && typeof item === "string") {
+      if (SENSITIVE_KEY_NAME.test(key) && typeof item === "string") {
         output[key] = REPLACEMENT;
         continue;
       }

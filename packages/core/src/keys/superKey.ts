@@ -207,6 +207,18 @@ export function normalizeSuperKeyConfig(value: unknown): SuperKeyConfig {
   };
 }
 
+/** Keep the saved model limits of an existing member when a super key is edited. */
+export function preservedMemberModels(
+  previous: readonly SuperKeyMember[] | undefined,
+  keyId: string,
+): "all" | string[] {
+  const member = previous?.find((item) => item.keyId === keyId);
+  if (member === undefined || member.models === "all") {
+    return "all";
+  }
+  return [...member.models];
+}
+
 /** True when a stored value has the shape of a super key. */
 export function isSuperKeyConfig(value: unknown): value is SuperKeyConfig {
   return (

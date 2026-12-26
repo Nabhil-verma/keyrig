@@ -220,6 +220,67 @@ describe("B8 two tabs cannot overwrite each other", () => {
     await check.unlock(PASSPHRASE);
     expect(check.listKeys().map((key) => key.label)).toEqual(["from tab A"]);
   });
+
+  it("refuses a write that races another tab during encryption (N-05)", async () => {
+    const storage = createMemoryStorage();
+    const realCrypto = globalThis.crypto;
+    let releaseEncrypt!: () => void;
+    const encryptGate = new Promise<void>((resolve) => {
+      releaseEncrypt = resolve;
+    });
+    let encryptStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      encryptStarted = resolve;
+    });
+    let delayNextEncrypt = false;
+    const delayedCrypto = {
+      getRandomValues: (array: Uint8Array) =>
+        realCrypto.getRandomValues(array as Uint8Array<ArrayBuffer>),
+      randomUUID: () => realCrypto.randomUUID(),
+      subtle: new Proxy(realCrypto.subtle, {
+        get(target, property) {
+          if (property === "encrypt") {
+            return async (...args: unknown[]) => {
+              if (delayNextEncrypt) {
+                delayNextEncrypt = false;
+                encryptStarted();
+                await encryptGate;
+              }
+              return (target.encrypt as (...items: unknown[]) => Promise<ArrayBuffer>)(...args);
+            };
+          }
+          const value = Reflect.get(target, property, target) as unknown;
+          return typeof value === "function"
+            ? (value as (...items: unknown[]) => unknown).bind(target)
+            : value;
+        },
+      }),
+    } as unknown as Crypto;
+
+    const tabA = new KeyVault({ storage, iterations: 1000 });
+    await tabA.create(PASSPHRASE);
+    const tabB = new KeyVault({ storage, iterations: 1000, crypto: delayedCrypto });
+    await tabB.unlock(PASSPHRASE);
+    delayNextEncrypt = true;
+    const pendingB = tabB.addKey({
+      label: "from tab B",
+      providerId: "openai",
+      secret: "sk-proj-delayed0123456789abcdefghij",
+    });
+    await started;
+    await tabA.addKey({
+      label: "from tab A",
+      providerId: "openai",
+      secret: "sk-ant-api03-otheraddress0123456789abcdef",
+    });
+    const rejected = expect(pendingB).rejects.toMatchObject({ code: "vault_conflict" });
+    releaseEncrypt();
+    await rejected;
+
+    const check = new KeyVault({ storage, iterations: 1000 });
+    await check.unlock(PASSPHRASE);
+    expect(check.listKeys().map((key) => key.label)).toEqual(["from tab A"]);
+  });
 });
 
 describe("KS-04 safe key display", () => {

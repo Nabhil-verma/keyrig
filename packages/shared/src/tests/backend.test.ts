@@ -40,6 +40,20 @@ describe("PR-01 no key reaches the backend", () => {
     expect(holdsKey(OPENAI_KEY)).toBe(true);
     expect(holdsKey("The model answered in 2.4 seconds.")).toBe(false);
   });
+
+  it("keeps the account password that the account route needs (N-01)", () => {
+    const request = backendRequest({
+      account: { username: "alice", password: "correct-horse" },
+    });
+    expect(request.account).toEqual({ username: "alice", password: "correct-horse" });
+  });
+
+  it("still drops an account whose password looks like a provider key (N-01)", () => {
+    const request = backendRequest({
+      account: { username: "alice", password: OPENAI_KEY },
+    });
+    expect(request.account).toBeUndefined();
+  });
 });
 
 describe("PR-05 the backend gets only data that the user sends on purpose", () => {

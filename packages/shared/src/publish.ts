@@ -10,10 +10,7 @@
  * fragment of the key, so keyrig refuses the whole item.
  */
 import { holdsKey } from "./backend";
-
-/** A field name that holds a credential, so the item is refused. */
-const SECRET_NAMES =
-  /^(authorization|api[-_]?key|apikey|key|token|access[-_]?token|secret|password|passphrase|x-api-key)$/i;
+import { SENSITIVE_KEY_NAME } from "./redact";
 
 function scan(value: unknown, path: string, seen: WeakSet<object>): string | null {
   if (typeof value === "string") {
@@ -39,7 +36,7 @@ function scan(value: unknown, path: string, seen: WeakSet<object>): string | nul
 
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     const child = path.length === 0 ? key : `${path}.${key}`;
-    if (SECRET_NAMES.test(key)) {
+    if (SENSITIVE_KEY_NAME.test(key)) {
       return child;
     }
     const found = scan(item, child, seen);

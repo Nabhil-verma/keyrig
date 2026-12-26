@@ -8,6 +8,7 @@ import {
   POOL_PROVIDER_ID,
   normalizeSuperKeyConfig,
   poolMemberModel,
+  preservedMemberModels,
   resetPoolCooldowns,
   sortPoolCandidates,
   type PoolCandidate,
@@ -406,5 +407,18 @@ describe("super key helpers", () => {
     expect(sortPoolCandidates(list, "priority").map((item) => item.key.label)).toEqual(["a", "b", "c"]);
     expect(sortPoolCandidates(list, "balanced").map((item) => item.key.label)).toEqual(["a", "c", "b"]);
     expect(sortPoolCandidates(list, "cheapest").map((item) => item.key.label)).toEqual(["c", "b", "a"]);
+  });
+});
+
+describe("super key edits keep member model limits (note 7)", () => {
+  it("keeps the saved model list for an existing member", () => {
+    const previous = [
+      { keyId: "k1", providerId: "openai", priority: 0, models: ["gpt-5.4"] as string[] },
+      { keyId: "k2", providerId: "anthropic", priority: 1, models: "all" as const },
+    ];
+    expect(preservedMemberModels(previous, "k1")).toEqual(["gpt-5.4"]);
+    expect(preservedMemberModels(previous, "k2")).toBe("all");
+    expect(preservedMemberModels(previous, "new-key")).toBe("all");
+    expect(preservedMemberModels(undefined, "k1")).toBe("all");
   });
 });

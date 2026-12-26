@@ -7,5 +7,6 @@
  * so the binding cannot break again in one place only.
  */
 export function bindFetch(impl?: typeof fetch): typeof fetch {
-  return impl ?? ((input, init) => fetch(input, init));
+  const target = impl ?? fetch;
+  return target.bind(globalThis) as typeof fetch;
 }

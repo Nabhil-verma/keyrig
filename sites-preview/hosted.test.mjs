@@ -23,7 +23,8 @@ import {
   unlockPage,
   upstreamBody,
 } from "./hosted.mjs";
-import worker from "./worker.mjs";
+import worker, { HOSTED_UNLOCK_MAX_FAILURES } from "./worker.mjs";
+import { createSqliteD1 } from "./testSqliteD1.mjs";
 
 const MODEL = HOSTED_MODELS[0].id;
 const ACCOUNT = "a".repeat(32);
@@ -105,9 +106,27 @@ function chatRequest(body, headers = {}) {
 }
 
 const STREAM = 'data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n';
+const databases = [];
+
+function openDatabase() {
+  const database = createSqliteD1();
+  databases.push(database);
+  return database;
+}
+
+function unlockRequest(code, ip = "203.0.113.10") {
+  return new Request("https://keyrig.freebuff.page/hosted", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": ip },
+    body: `code=${encodeURIComponent(code)}`,
+  });
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  for (const database of databases.splice(0)) {
+    database.close();
+  }
 });
 
 describe("the hosted allowlist", () => {
@@ -290,24 +309,11 @@ describe("the hosted route", () => {
   });
 
   it("refuses a wrong code and accepts the right one", async () => {
-    const wrong = await worker.fetch(
-      new Request("https://keyrig.freebuff.page/hosted", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: "code=nope",
-      }),
-      environment(),
-    );
+    const env = environment({ DB: openDatabase() });
+    const wrong = await worker.fetch(unlockRequest("nope"), env);
     expect(wrong.status).toBe(401);
 
-    const right = await worker.fetch(
-      new Request("https://keyrig.freebuff.page/hosted", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: `code=${encodeURIComponent(CODE)}`,
-      }),
-      environment(),
-    );
+    const right = await worker.fetch(unlockRequest(CODE), env);
     expect(right.status).toBe(303);
     expect(right.headers.get("location")).toBe("/app");
     const cookie = right.headers.get("set-cookie") ?? "";
@@ -318,10 +324,79 @@ describe("the hosted route", () => {
       new Request("https://keyrig.freebuff.page/api/ai/v1/models", {
         headers: { cookie: cookie.split(";")[0] },
       }),
-      environment(),
+      env,
     );
     expect(models.status).toBe(200);
     expect((await models.json()).data).toHaveLength(3);
+  });
+
+  it("locks an address after repeated wrong codes (P5-07)", async () => {
+    const env = environment({ DB: openDatabase() });
+    for (let attempt = 0; attempt < HOSTED_UNLOCK_MAX_FAILURES - 1; attempt += 1) {
+      const wrong = await worker.fetch(unlockRequest("wrong-code"), env);
+      expect(wrong.status).toBe(401);
+    }
+    const locked = await worker.fetch(unlockRequest("wrong-code"), env);
+    expect(locked.status).toBe(429);
+    expect(locked.headers.get("retry-after")).toMatch(/^\d+$/);
+
+    const right = await worker.fetch(unlockRequest(CODE), env);
+    expect(right.status).toBe(429);
+    const other = await worker.fetch(unlockRequest(CODE, "203.0.113.11"), env);
+    expect(other.status).toBe(303);
+  });
+
+  it("keeps the lock after parallel wrong codes (P5-07)", async () => {
+    const database = openDatabase();
+    const env = environment({ DB: database });
+    await Promise.all(
+      Array.from({ length: HOSTED_UNLOCK_MAX_FAILURES }, () =>
+        worker.fetch(unlockRequest("wrong-code"), env),
+      ),
+    );
+    const row = await database.prepare("SELECT count FROM hosted_unlock").first();
+    expect(Number(row.count)).toBeGreaterThanOrEqual(HOSTED_UNLOCK_MAX_FAILURES);
+    const right = await worker.fetch(unlockRequest(CODE), env);
+    expect(right.status).toBe(429);
+  });
+
+  it("clears the failure count after a correct code (P5-07)", async () => {
+    const database = openDatabase();
+    const env = environment({ DB: database });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      expect((await worker.fetch(unlockRequest("wrong-code"), env)).status).toBe(401);
+    }
+    expect((await worker.fetch(unlockRequest(CODE), env)).status).toBe(303);
+    const row = await database.prepare("SELECT COUNT(*) AS n FROM hosted_unlock").first();
+    expect(Number(row.n)).toBe(0);
+  });
+
+  it("stops reading a chunked unlock form at the limit (P5-06)", async () => {
+    const env = environment({ DB: openDatabase() });
+    const chunk = "x".repeat(1_000);
+    const totalChunks = 10;
+    let pulled = 0;
+    let index = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (index >= totalChunks) {
+          controller.close();
+          return;
+        }
+        index += 1;
+        pulled += chunk.length;
+        controller.enqueue(new TextEncoder().encode(chunk));
+      },
+    });
+    const request = new Request("https://keyrig.freebuff.page/hosted", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: stream,
+      duplex: "half",
+    });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(totalChunks * chunk.length);
   });
 
   it("refuses a call when the database is missing, instead of running uncapped", async () => {
@@ -389,6 +464,42 @@ describe("the hosted route", () => {
     const day = dayKey();
     expect(database.counts.get(`${day}|site|all`)).toBe(1);
     expect(database.counts.get(`${day}|user|${id}`)).toBe(1);
+  });
+
+  it("stops reading a chunked chat body at the limit (P5-06)", async () => {
+    const { header } = await cookieFor();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const env = environment({ DB: openDatabase() });
+    const chunk = "x".repeat(50_000);
+    const totalChunks = 12;
+    let pulled = 0;
+    let index = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        if (index >= totalChunks) {
+          controller.close();
+          return;
+        }
+        index += 1;
+        pulled += chunk.length;
+        controller.enqueue(new TextEncoder().encode(chunk));
+      },
+    });
+    const request = new Request("https://keyrig.freebuff.page/api/ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": "203.0.113.9",
+        cookie: header,
+      },
+      body: stream,
+      duplex: "half",
+    });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(totalChunks * chunk.length);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("keeps serving the app and its deep links", async () => {

@@ -185,6 +185,15 @@ describe("KS-03 one redaction function", () => {
     const secret = `${prefix}${"0123456789abcdefghij".repeat(2)}`;
     expect(redact(`key=${secret}`)).toBe("key=[redacted]");
   });
+
+  it.each(["client_secret", "client-secret", "refresh_token", "id_token", "x-goog-api-key"])(
+    "masks the %s field in structured data (P5-03)",
+    (field) => {
+      const safe = redactDeep({ nested: { [field]: "sensitive-value" } });
+      expect(JSON.stringify(safe)).not.toContain("sensitive-value");
+      expect(JSON.stringify(safe)).toContain("[redacted]");
+    },
+  );
 });
 
 describe("KS-04 safe key display", () => {
