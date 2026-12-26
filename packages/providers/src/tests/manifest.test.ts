@@ -1,5 +1,6 @@
 import { PROVIDER_KEY_PREFIXES } from "@keyrig/shared";
 import { describe, expect, it } from "vitest";
+import { requiresApiKey } from "../manifests/manifest";
 import { BUILTIN_MANIFESTS } from "../manifests/builtins";
 import {
   baseUrlForAccount,
@@ -243,5 +244,39 @@ describe("KS-07 custom base URL checks", () => {
       expect(check.allowed, url).toBe(true);
       expect(check.warning, url).toMatch(/private address/);
     }
+  });
+
+  it("blocks mapped metadata, trailing-dot metadata and mapped loopback (P5-02)", () => {
+    for (const url of [
+      "http://[::ffff:169.254.169.254]/",
+      "http://[::ffff:a9fe:a9fe]/",
+      "http://metadata.google.internal./",
+      "http://metadata.goog./",
+    ]) {
+      const check = checkBaseUrl(url);
+      expect(check.allowed, url).toBe(false);
+      expect(check.reason, url).toBe("blocked-metadata");
+    }
+    for (const url of [
+      "http://[::ffff:7f00:1]/",
+      "http://[::ffff:10.0.0.5]/",
+      "http://localhost./",
+    ]) {
+      const check = checkBaseUrl(url);
+      expect(check.allowed, url).toBe(true);
+      expect(check.warning, url).toMatch(/private address/);
+    }
+  });
+});
+
+describe("N-02 a provider needs a key only when authType is api-key", () => {
+  it("keeps optional and keyless providers keyless", () => {
+    for (const id of ["ollama", "lmstudio", "openai-compatible", "keyrig-hosted"]) {
+      const manifest = BUILTIN_MANIFESTS.find((item) => item.id === id);
+      expect(manifest, id).toBeDefined();
+      expect(requiresApiKey(manifest as NonNullable<typeof manifest>), id).toBe(false);
+    }
+    const openai = BUILTIN_MANIFESTS.find((item) => item.id === "openai");
+    expect(requiresApiKey(openai as NonNullable<typeof openai>)).toBe(true);
   });
 });

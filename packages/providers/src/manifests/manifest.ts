@@ -61,6 +61,11 @@ export function getManifest(
   return manifests.find((manifest) => manifest.id === id);
 }
 
+/** True only for a provider that cannot work without a saved key. */
+export function requiresApiKey(manifest: Pick<ProviderManifest, "authType">): boolean {
+  return manifest.authType === "api-key";
+}
+
 /** KS-08: the standard environment variable for a provider. */
 export function envVarFor(manifest: ProviderManifest): string | undefined {
   return manifest.envVars[0];
@@ -121,8 +126,40 @@ function parseIpv4(host: string): [number, number, number, number] | null {
   return [a, b, octets[2] ?? 0, octets[3] ?? 0];
 }
 
+function normalizeHost(host: string): string {
+  let name = host.toLowerCase().replace(/^\[|\]$/g, "");
+  while (name.endsWith(".")) {
+    name = name.slice(0, -1);
+  }
+  return name;
+}
+
+/** Turn an IPv4-mapped IPv6 address (::ffff:a9fe:a9fe) into dotted IPv4. */
+function mappedIpv4(host: string): string | null {
+  if (!host.startsWith("::ffff:")) {
+    return null;
+  }
+  const rest = host.slice("::ffff:".length);
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rest)) {
+    return rest;
+  }
+  const match = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(rest);
+  if (match === null) {
+    return null;
+  }
+  const high = Number.parseInt(match[1] ?? "0", 16);
+  const low = Number.parseInt(match[2] ?? "0", 16);
+  return `${(high >> 8) & 255}.${high & 255}.${(low >> 8) & 255}.${low & 255}`;
+}
+
+/** One host spelling for metadata checks, private checks and DNS-style trailing dots. */
+function canonicalHost(host: string): string {
+  const name = normalizeHost(host);
+  return mappedIpv4(name) ?? name;
+}
+
 function isPrivateHost(host: string): boolean {
-  const name = host.toLowerCase().replace(/^\[|\]$/g, "");
+  const name = canonicalHost(host);
   if (name === "localhost" || name.endsWith(".localhost") || name === "::1") {
     return true;
   }
@@ -167,7 +204,7 @@ export function checkBaseUrl(rawUrl: string, options: { requireHttps?: boolean }
     };
   }
 
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = canonicalHost(url.hostname);
   if (METADATA_HOSTS.has(host)) {
     return {
       allowed: false,
