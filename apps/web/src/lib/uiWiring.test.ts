@@ -29,4 +29,10 @@ describe("UI fix wiring", () => {
     expect(source).toContain("commitPermitProblem(repo)");
     expect(source).toContain("setError(problem)");
   });
+
+  it("routes the tool import through the parser that refuses non-objects (N-09)", () => {
+    const source = read("../components/ToolStudio.tsx");
+    expect(source).toContain("parseToolImport(importText)");
+    expect(source).not.toContain("JSON.parse(importText)");
+  });
 });
