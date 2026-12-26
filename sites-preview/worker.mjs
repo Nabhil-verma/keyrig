@@ -178,21 +178,39 @@ async function hostedPage(request, env) {
   }
 
   if (!safeEqual(code, env.HOSTED_ACCESS_CODE)) {
-    const windowExpired =
-      row === null || row === undefined || now - Number(row.first_at) > HOSTED_UNLOCK_WINDOW_MS;
-    const count = windowExpired ? 1 : Number(row.count) + 1;
-    const firstAt = windowExpired ? now : Number(row.first_at);
-    const lockUntil = count >= HOSTED_UNLOCK_MAX_FAILURES ? now + HOSTED_UNLOCK_LOCK_MS : 0;
+    // P5-07: count the failure in one statement, so parallel tries cannot lose counts.
+    let lockUntil = 0;
     try {
-      await env.DB.prepare(
-        "INSERT INTO hosted_unlock (key, count, first_at, locked_until) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET count = excluded.count, first_at = excluded.first_at, locked_until = excluded.locked_until",
+      const failed = await env.DB.prepare(
+        "INSERT INTO hosted_unlock (key, count, first_at, locked_until) VALUES (?, 1, ?, 0) " +
+          "ON CONFLICT(key) DO UPDATE SET " +
+          "count = CASE WHEN ? - first_at > ? THEN 1 ELSE count + 1 END, " +
+          "first_at = CASE WHEN ? - first_at > ? THEN ? ELSE first_at END, " +
+          "locked_until = CASE WHEN (CASE WHEN ? - first_at > ? THEN 1 ELSE count + 1 END) >= ? THEN ? ELSE 0 END " +
+          "RETURNING locked_until",
       )
-        .bind(key, count, firstAt, lockUntil)
-        .run();
+        .bind(
+          key,
+          now,
+          now,
+          HOSTED_UNLOCK_WINDOW_MS,
+          now,
+          HOSTED_UNLOCK_WINDOW_MS,
+          now,
+          now,
+          HOSTED_UNLOCK_WINDOW_MS,
+          HOSTED_UNLOCK_MAX_FAILURES,
+          now + HOSTED_UNLOCK_LOCK_MS,
+        )
+        .first();
+      if (failed === null || failed === undefined) {
+        return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
+      }
+      lockUntil = Number(failed.locked_until ?? 0);
     } catch {
       return html(503, unlockPage({ signedIn: false, error: NOT_SET_UP }));
     }
-    if (lockUntil > 0) {
+    if (lockUntil > now) {
       const wait = Math.ceil(HOSTED_UNLOCK_LOCK_MS / 1000);
       return html(429, unlockPage({ signedIn: false, error: "Too many tries. Wait, then try again." }), {
         "retry-after": String(wait),

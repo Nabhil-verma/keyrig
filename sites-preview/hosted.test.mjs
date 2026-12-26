@@ -346,6 +346,20 @@ describe("the hosted route", () => {
     expect(other.status).toBe(303);
   });
 
+  it("keeps the lock after parallel wrong codes (P5-07)", async () => {
+    const database = openDatabase();
+    const env = environment({ DB: database });
+    await Promise.all(
+      Array.from({ length: HOSTED_UNLOCK_MAX_FAILURES }, () =>
+        worker.fetch(unlockRequest("wrong-code"), env),
+      ),
+    );
+    const row = await database.prepare("SELECT count FROM hosted_unlock").first();
+    expect(Number(row.count)).toBeGreaterThanOrEqual(HOSTED_UNLOCK_MAX_FAILURES);
+    const right = await worker.fetch(unlockRequest(CODE), env);
+    expect(right.status).toBe(429);
+  });
+
   it("clears the failure count after a correct code (P5-07)", async () => {
     const database = openDatabase();
     const env = environment({ DB: database });

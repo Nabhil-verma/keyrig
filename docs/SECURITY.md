@@ -173,8 +173,8 @@ binding and no secret.
   encryption. Another tab's write signs this tab out. A failed account-list write removes the new vault.
 - P5-05. A role change uses one SQL statement that refuses to demote the last owner.
 - P5-06. Backend, hosted and GitHub relay routes read a request body as a stream and stop at the limit.
-- P5-07. The hosted unlock form counts wrong codes by hashed address in `hosted_unlock`: 10 failures in
-  15 minutes lock the address for 15 minutes. A correct code clears the count.
+- P5-07. The hosted unlock form counts wrong codes by hashed address in `hosted_unlock` in one SQL
+  statement: 10 failures in 15 minutes lock the address for 15 minutes. A correct code clears the count.
 - PR-01. The tool warning and the marketplace card show `Can send data out` for the network permission.
 - PV-01. The service worker caches the shell and static build assets only. A new build id changes the
   cache name. It never caches `/api/`, another same-origin path or the vault.
