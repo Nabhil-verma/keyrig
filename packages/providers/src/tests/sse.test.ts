@@ -3,6 +3,7 @@ import { readOpenAiStream } from "../adapters/openai";
 import {
   MAX_ANSWER_CHARS,
   MAX_STREAM_BUFFER_CHARS,
+  MAX_TOOL_CALLS,
   assertAnswerSize,
   readNdjson,
   readSse,
@@ -64,6 +65,43 @@ describe("bounded streams (note 5)", () => {
       );
     }
     chunks.push('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) {
+          controller.enqueue(encoder.encode(chunk));
+        }
+        controller.close();
+      },
+    });
+    await expect(readOpenAiStream(body, {})).rejects.toMatchObject({ code: "stream_too_large" });
+  });
+
+  it("refuses OpenAI tool arguments past the answer cap", async () => {
+    const encoder = new TextEncoder();
+    const argument = "x".repeat(500_000);
+    const chunks: string[] = [];
+    for (let index = 0; index < 5; index += 1) {
+      const delta = { tool_calls: [{ index: 0, id: "call_1", function: { name: "run", arguments: argument } }] };
+      chunks.push(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`);
+    }
+    chunks.push('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) {
+          controller.enqueue(encoder.encode(chunk));
+        }
+        controller.close();
+      },
+    });
+    await expect(readOpenAiStream(body, {})).rejects.toMatchObject({ code: "stream_too_large" });
+  });
+
+  it("refuses a stream that opens too many tool calls", async () => {
+    const encoder = new TextEncoder();
+    const chunks: string[] = [];
+    for (let index = 0; index <= MAX_TOOL_CALLS; index += 1) {
+      chunks.push(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index }] } }] })}\n\n`);
+    }
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         for (const chunk of chunks) {

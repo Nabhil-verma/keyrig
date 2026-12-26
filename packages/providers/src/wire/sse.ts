@@ -25,6 +25,15 @@ export function assertAnswerSize(text: string, reasoning: string, toolChars = 0)
   }
 }
 
+/** Refuse a stream that opens too many tool calls. */
+export const MAX_TOOL_CALLS = 128;
+
+export function assertToolCallCount(count: number): void {
+  if (count > MAX_TOOL_CALLS) {
+    throw streamTooLarge();
+  }
+}
+
 export function isAbortError(error: unknown): boolean {
   return (
     (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError")) ||
