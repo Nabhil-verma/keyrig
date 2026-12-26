@@ -9,8 +9,10 @@ import {
   type CostEstimate,
   type Pricing,
   type ProviderManifest,
+  type StopReason,
   type StreamHandlers,
   type ToolSpec,
+  type Usage,
 } from "@keyrig/providers";
 import { withSystemPrompt } from "../agent/prompts";
 import type { RoleId } from "../identity/rbac";
@@ -99,6 +101,20 @@ function isEmptyReply(result: ChatResult): boolean {
   );
 }
 
+/** CO-04: sum the usage of every attempt that the provider charged. */
+function addUsage(left: Usage, right: Usage): Usage {
+  const cachedTokens = (left.cachedTokens ?? 0) + (right.cachedTokens ?? 0);
+  const cacheWriteTokens = (left.cacheWriteTokens ?? 0) + (right.cacheWriteTokens ?? 0);
+  const reasoningTokens = (left.reasoningTokens ?? 0) + (right.reasoningTokens ?? 0);
+  return {
+    inputTokens: left.inputTokens + right.inputTokens,
+    outputTokens: left.outputTokens + right.outputTokens,
+    ...(cachedTokens > 0 ? { cachedTokens } : {}),
+    ...(cacheWriteTokens > 0 ? { cacheWriteTokens } : {}),
+    ...(reasoningTokens > 0 ? { reasoningTokens } : {}),
+  };
+}
+
 export async function sendChat(options: SendChatOptions): Promise<ChatOutcome> {
   const { vault, manifest, model } = options;
   const keyId = options.keyId ?? "";
@@ -162,7 +178,51 @@ export async function sendChat(options: SendChatOptions): Promise<ChatOutcome> {
       ? options.messages
       : withSystemPrompt(options.messages, options.systemPrompt);
 
+  let totalUsage: Usage | null = null;
+  let attemptUsage: Usage | null = null;
+  let attemptAccounted = false;
+  const startAttempt = (): void => {
+    attemptUsage = null;
+    attemptAccounted = false;
+  };
+  const accountAttempt = (): void => {
+    if (!attemptAccounted && attemptUsage !== null) {
+      totalUsage = totalUsage === null ? { ...attemptUsage } : addUsage(totalUsage, attemptUsage);
+      attemptAccounted = true;
+    }
+  };
+  const currentUsage = (): Usage | null => totalUsage;
+
+  const buildUsageEvent = (
+    usage: Usage,
+    stopReason: StopReason,
+    modelName: string,
+    requestId: string | undefined,
+    at: string,
+  ): UsageEvent => {
+    const cost = estimateCost(usage, options.pricing);
+    return {
+      id: createId("usage_"),
+      at,
+      providerId: manifest.id,
+      model: modelName,
+      keyId,
+      keyLabel: key?.label ?? "No key",
+      ...(options.poolId !== undefined ? { poolId: options.poolId } : {}),
+      ...(options.poolLabel !== undefined ? { poolLabel: options.poolLabel } : {}),
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      ...(usage.cachedTokens !== undefined ? { cachedTokens: usage.cachedTokens } : {}),
+      ...(usage.cacheWriteTokens !== undefined ? { cacheWriteTokens: usage.cacheWriteTokens } : {}),
+      costUsd: cost.usd,
+      pricingKnown: cost.pricingKnown,
+      stopReason,
+      ...(requestId !== undefined ? { requestId } : {}),
+    };
+  };
+
   const runOnce = async (): Promise<ChatResult> => {
+    startAttempt();
     const result = await runChat({
       manifest,
       config: {
@@ -179,27 +239,55 @@ export async function sendChat(options: SendChatOptions): Promise<ChatOutcome> {
         ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
         ...(options.tools !== undefined ? { tools: options.tools } : {}),
       },
-      ...(options.handlers !== undefined ? { handlers: options.handlers } : {}),
+      handlers: {
+        ...options.handlers,
+        onUsage: (usage) => {
+          attemptUsage = usage;
+          options.handlers?.onUsage?.(usage);
+        },
+      },
     });
+    attemptUsage = result.usage;
+    accountAttempt();
     if (result.stopReason === "filtered") {
       throw KeyrigError.fromCategory("content_filter");
     }
     return result;
   };
 
-  let result = await runOnce();
-  if (isEmptyReply(result) && options.toolRan !== true) {
+  let result: ChatResult;
+  try {
     result = await runOnce();
-    if (isEmptyReply(result)) {
-      throw KeyrigError.fromCategory("empty_reply", {
-        code: "empty_reply_twice",
-        message: "The model sent an empty answer twice. Try another model.",
-        retryable: false,
-        action: "switch_model",
-      });
+    if (isEmptyReply(result) && options.toolRan !== true) {
+      result = await runOnce();
+      if (isEmptyReply(result)) {
+        throw KeyrigError.fromCategory("empty_reply", {
+          code: "empty_reply_twice",
+          message: "The model sent an empty answer twice. Try another model.",
+          retryable: false,
+          action: "switch_model",
+        });
+      }
     }
+  } catch (error) {
+    // CO-04: a failed call that reported usage still moves the spend counters.
+    accountAttempt();
+    const usage = currentUsage();
+    if (usage !== null) {
+      const usedAt = options.now?.() ?? Date.now();
+      const at = new Date(usedAt).toISOString();
+      const category = error instanceof KeyrigError ? error.category : "server";
+      const stopReason: StopReason =
+        category === "content_filter" ? "filtered" : category === "cancelled" ? "aborted" : "partial";
+      options.bus?.emit(buildUsageEvent(usage, stopReason, model, undefined, at));
+    }
+    throw error;
   }
 
+  const usage = currentUsage();
+  if (usage !== null) {
+    result = { ...result, usage };
+  }
   const cost = estimateCost(result.usage, options.pricing);
   const usedAt = options.now?.() ?? Date.now();
   const at = new Date(usedAt).toISOString();
@@ -211,26 +299,13 @@ export async function sendChat(options: SendChatOptions): Promise<ChatOutcome> {
     }
   }
 
-  const usageEvent: UsageEvent = {
-    id: createId("usage_"),
+  const usageEvent = buildUsageEvent(
+    result.usage,
+    result.stopReason,
+    result.model,
+    result.requestId,
     at,
-    providerId: manifest.id,
-    model: result.model,
-    keyId,
-    keyLabel: key?.label ?? "No key",
-    ...(options.poolId !== undefined ? { poolId: options.poolId } : {}),
-    ...(options.poolLabel !== undefined ? { poolLabel: options.poolLabel } : {}),
-    inputTokens: result.usage.inputTokens,
-    outputTokens: result.usage.outputTokens,
-    ...(result.usage.cachedTokens !== undefined ? { cachedTokens: result.usage.cachedTokens } : {}),
-    ...(result.usage.cacheWriteTokens !== undefined
-      ? { cacheWriteTokens: result.usage.cacheWriteTokens }
-      : {}),
-    costUsd: cost.usd,
-    pricingKnown: cost.pricingKnown,
-    stopReason: result.stopReason,
-    ...(result.requestId !== undefined ? { requestId: result.requestId } : {}),
-  };
+  );
   options.bus?.emit(usageEvent);
 
   return {

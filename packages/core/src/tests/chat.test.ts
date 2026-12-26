@@ -187,6 +187,82 @@ describe("PV-09 empty reply", () => {
     expect(call).toBe(2);
   });
 
+  it("sums the usage and the cost of a retried empty reply (P5-04)", async () => {
+    const { vault, keyId, bus } = await context();
+    const emptyWithUsage =
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":2}}\n\ndata: [DONE]\n\n';
+    let call = 0;
+    const fetchImpl: typeof fetch = async () => {
+      call += 1;
+      return new Response(call === 1 ? emptyWithUsage : REPLAY_SSE, { status: 200 });
+    };
+    const outcome = await sendChat({
+      vault,
+      keyId,
+      manifest: openai,
+      model: "gpt-5.4",
+      messages: [{ role: "user", content: "Hello" }],
+      pricing,
+      bus,
+      fetchImpl,
+    });
+
+    expect(outcome.result.usage.inputTokens).toBe(700);
+    expect(outcome.result.usage.outputTokens).toBe(14);
+    expect(outcome.usageEvent.inputTokens).toBe(700);
+    expect(outcome.usageEvent.outputTokens).toBe(14);
+    expect(outcome.cost.usd).toBeCloseTo((700 * 2.5 + 400 * 0.25 + 14 * 15) / 1_000_000, 10);
+    expect(bus.history()).toHaveLength(1);
+  });
+
+  it("emits the known usage before a stream error (P5-04)", async () => {
+    const { vault, keyId, bus } = await context();
+    const body = [
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":30,"completion_tokens":4}}\n\n',
+      'data: {"error":{"message":"provider failed"}}\n\n',
+    ].join("");
+    const error = await sendChat({
+      vault,
+      keyId,
+      manifest: openai,
+      model: "gpt-5.4",
+      messages: [{ role: "user", content: "Hello" }],
+      pricing,
+      bus,
+      fetchImpl: (async () => new Response(body, { status: 200 })) as typeof fetch,
+    }).catch((caught: unknown) => caught);
+
+    expect((error as { category: string }).category).toBe("server");
+    const events = bus.history();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.inputTokens).toBe(30);
+    expect(events[0]?.outputTokens).toBe(4);
+    expect(events[0]?.stopReason).toBe("partial");
+  });
+
+  it("emits the known usage before a filtered reply error (P5-04)", async () => {
+    const { vault, keyId, bus } = await context();
+    const body =
+      'data: {"choices":[{"delta":{},"finish_reason":"content_filter"}],"usage":{"prompt_tokens":20,"completion_tokens":3}}\n\ndata: [DONE]\n\n';
+    const error = await sendChat({
+      vault,
+      keyId,
+      manifest: openai,
+      model: "gpt-5.4",
+      messages: [{ role: "user", content: "Hello" }],
+      pricing,
+      bus,
+      fetchImpl: (async () => new Response(body, { status: 200 })) as typeof fetch,
+    }).catch((caught: unknown) => caught);
+
+    expect((error as { category: string }).category).toBe("content_filter");
+    const events = bus.history();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.inputTokens).toBe(20);
+    expect(events[0]?.outputTokens).toBe(3);
+    expect(events[0]?.stopReason).toBe("filtered");
+  });
+
   it("BUG-02 keeps an answer that only holds a tool call and does not retry it", async () => {
     const { vault, keyId } = await context();
     let calls = 0;
