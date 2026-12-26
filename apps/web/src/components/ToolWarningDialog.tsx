@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PERMISSION_LABELS,
   TOOL_SCRIPT_WARNING,
@@ -33,6 +33,63 @@ interface ToolWarningDialogProps {
  */
 export function ToolWarningDialog({ request, onClose, error }: ToolWarningDialogProps) {
   const [checked, setChecked] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (request === null) {
+      return;
+    }
+    const dialog = dialogRef.current;
+    if (dialog === null) {
+      return;
+    }
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.focus();
+
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setChecked(false);
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") {
+        return;
+      }
+      const nodes = [
+        ...dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (first === undefined || last === undefined) {
+        event.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      if (!dialog.contains(active) || active === dialog) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previous?.focus();
+    };
+  }, [request]);
 
   if (request === null) {
     return null;
@@ -51,11 +108,13 @@ export function ToolWarningDialog({ request, onClose, error }: ToolWarningDialog
   return (
     <div className="tool-warn-backdrop" role="presentation" onClick={close}>
       <div
+        ref={dialogRef}
         className="tool-warn"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="tool-warn-title"
         aria-describedby="tool-warn-text"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="tool-warn-head">

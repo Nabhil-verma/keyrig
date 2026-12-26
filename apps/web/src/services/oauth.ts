@@ -48,12 +48,35 @@ function loadGoogleScript(): Promise<void> {
   }
   scriptPromise = new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
+    let settled = false;
+    const fail = (error: KeyrigError): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      scriptPromise = null;
+      script.remove();
+      reject(error);
+    };
     script.src = GOOGLE_SCRIPT_URL;
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
+    script.onload = () => {
+      if (window.google?.accounts?.id === undefined) {
+        fail(
+          KeyrigError.fromCategory("network", {
+            code: "google_script_failed",
+            message: "The Google script did not start. Check the network and try again.",
+            action: "check_network",
+          }),
+        );
+        return;
+      }
+      settled = true;
+      resolve();
+    };
     script.onerror = () =>
-      reject(
+      fail(
         KeyrigError.fromCategory("network", {
           code: "google_script_failed",
           message: "keyrig cannot load the Google script. Check the network and try again.",
@@ -79,8 +102,8 @@ export async function requestGoogleIdToken(clientId: string): Promise<string> {
   if (api === undefined) {
     throw KeyrigError.fromCategory("network", {
       code: "google_script_failed",
-      message: "The Google script did not start. Reload the page and try again.",
-      action: "retry",
+      message: "The Google script did not start. Check the network and try again.",
+      action: "check_network",
     });
   }
 
