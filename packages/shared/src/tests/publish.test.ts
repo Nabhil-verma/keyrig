@@ -21,6 +21,19 @@ describe("PR-01 the publish flow scans for a key and rejects the item", () => {
     expect(publishProblem({ name: "lint", token: "anything" })).not.toBeNull();
   });
 
+  it.each(["client_secret", "client-secret", "refresh_token", "id_token", "x-goog-api-key"])(
+    "rejects the secret field name %s (P5-03)",
+    (name) => {
+      expect(findSecret({ name: "lint", [name]: "value" })).toBe(name);
+      expect(publishProblem({ name: "lint", [name]: "value" })).toContain(name);
+    },
+  );
+
+  it("rejects a FreeLLMAPI key in a script (P5-03)", () => {
+    const secret = `freellmapi-${"a1B2c3D4e5F6g7H8i9J0".repeat(2)}`;
+    expect(findSecret({ name: "lint", script: `curl ${secret}` })).toBe("script");
+  });
+
   it("rejects an item that is only a key", () => {
     expect(publishProblem(OPENAI_KEY)).toBe(
       "keyrig will not publish a key. Publish a tool, not a credential.",

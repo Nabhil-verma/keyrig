@@ -12,6 +12,9 @@ import { redact, redactDeep } from "./redact";
 /** The only fields that a request to the backend can carry. */
 export const BACKEND_FIELDS = ["account", "publishedTools", "featureRequests", "votes"] as const;
 
+/** B5: the header that carries the first-owner setup token. */
+export const FIRST_OWNER_SETUP_HEADER = "x-keyrig-setup-token";
+
 export type BackendField = (typeof BACKEND_FIELDS)[number];
 
 export type BackendRequest = Partial<Record<BackendField, unknown>>;
@@ -38,7 +41,27 @@ export function backendRequest(input: Record<string, unknown> = {}): BackendRequ
     if (holdsKey(String(JSON.stringify(value) ?? ""))) {
       continue;
     }
-    output[field] = redactDeep(value);
+    output[field] = redactBackendField(field, value);
   }
   return output;
+}
+
+/**
+ * The account password is the one allowed credential. The sign-up and sign-in
+ * routes need it. The key scan above still drops a key-like password, and the
+ * server scans the value again. Every other secret field is masked.
+ */
+function redactBackendField(field: BackendField, value: unknown): unknown {
+  if (field === "account" && value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    const password = record.password;
+    if (typeof password === "string") {
+      const rest: Record<string, unknown> = { ...record };
+      delete rest.password;
+      const safe = redactDeep(rest) as Record<string, unknown>;
+      safe.password = password;
+      return safe;
+    }
+  }
+  return redactDeep(value);
 }
