@@ -37,7 +37,9 @@ A request holds four fields and no others:
 
 `backendRequest` in [packages/shared/src/backend.ts](../packages/shared/src/backend.ts) builds the one
 request shape. It drops every other field. It drops an allowed field too when that field holds a key-like
-string.
+string. It keeps `account.password` because sign-up and sign-in need the password. It still scans the
+password and drops the account when the password looks like a provider key. It masks every other secret
+field.
 
 ## The backend routes
 
@@ -60,8 +62,13 @@ returns 503, so a site can ship with the backend switched off (local mode is the
 | `/api/backend/roles` | GET | owner or admin | The account list and the role of each account. |
 | `/api/backend/roles` | POST | owner or admin | One role change. |
 
-The password row holds a PBKDF2-SHA-256 salt and hash, never the password. The session is the signed
-cookie from `hosted.mjs` under the name `keyrig_backend`.
+The password row holds a PBKDF2-SHA-256 salt and hash, never the password. The backend uses 100,000
+iterations because Cloudflare Workers caps production PBKDF2 at 100,000. The device vault uses 600,000
+iterations in WebCrypto. The session is the signed cookie from `hosted.mjs` under the name
+`keyrig_backend`.
+
+Role changes check the last-owner rule in the same SQL statement as the write. Two owner demotions in
+one moment cannot remove both owners. A tool vote must name a tool that exists.
 
 ### The GitHub relay
 
@@ -132,11 +139,11 @@ binding and no secret.
   against the device owner.
 - A malicious provider. A request sends the prompt to the provider that the person chose.
 - A tool with the `network` permission. That permission exists to send data, and the warning says so.
-- A custom remote base URL under the strict CSP. The policy lists the bundled providers and localhost.
-  A remote OpenAI-compatible host is blocked until it is added to the policy. This is a deliberate limit,
-  not a silent fallback.
-- XSS in the app itself. The CSP helps, and the production header allows only same-origin scripts. The
-  app has no nonce-based policy.
+- A custom remote base URL or a remote MCP server. keyrig allows any HTTPS endpoint that the user
+  configures, so a malicious endpoint can receive the prompt and key that the user sends to it. The user
+  chooses the address.
+- XSS in the app itself. The CSP helps, and script sources are limited to the site and
+  `https://accounts.google.com`. The app has no nonce-based policy.
 
 ### Changes in this pass
 
@@ -148,10 +155,13 @@ binding and no secret.
   `navigator.sendBeacon`. The properties are non-writable and the global is frozen. The tool body is put
   in the worker source, so the sandbox needs no `eval` or `new Function`. A real Chromium Worker test
   covers the blocked paths and the permitted network path.
-- B3. `index.html` has a CSP meta tag. `vercel.json` and `public/_headers` send the strict production
-  policy: `script-src 'self'`, `worker-src 'self' blob:`, `object-src 'none'`, `frame-ancestors 'none'`
-  and a narrow `connect-src`. The policy allows the provider hosts, `https://models.dev` for the model
-  catalog and localhost. `public/_redirects` keeps the SPA rule, because that file takes no headers.
+- B3. `index.html` has a CSP meta tag. `vercel.json` and `public/_headers` send the production policy:
+  `script-src 'self' https://accounts.google.com`, `worker-src 'self' blob:`, `object-src 'none'`,
+  `frame-ancestors 'none'` and a `connect-src` that lists every bundled provider host,
+  `https://models.dev`, `https://api.github.com`, `https://accounts.google.com` and localhost. The meta
+  tag has no `unsafe-inline` script source. `connect-src` also has `https:` so a user-chosen HTTPS
+  provider or remote MCP server can connect. `public/_redirects` keeps the SPA rule, because that file
+  takes no headers.
 - B4. The redactor patterns come from `PROVIDER_KEY_PREFIXES`, and every manifest names its prefixes or
   an explicit empty list.
 - B5. The first owner is decided in one SQL statement. A first sign-up needs the setup token.
@@ -159,6 +169,12 @@ binding and no secret.
   minutes. An unknown name runs the same PBKDF2 work and returns the same message.
 - B7. Account names are lower-case on write and lookup. A migration moves old names when no two rows
   differ only by case. If two rows do, keyrig changes nothing and records `account_case_conflict`.
-- B8. A generation counter is checked before every vault write. Another tab's write signs this tab out.
+- B8. A generation counter is checked before every vault write and again right before the write, after
+  encryption. Another tab's write signs this tab out. A failed account-list write removes the new vault.
+- P5-05. A role change uses one SQL statement that refuses to demote the last owner.
+- P5-06. Backend, hosted and GitHub relay routes read a request body as a stream and stop at the limit.
+- P5-07. The hosted unlock form counts wrong codes by hashed address in `hosted_unlock`: 10 failures in
+  15 minutes lock the address for 15 minutes. A correct code clears the count.
 - PR-01. The tool warning and the marketplace card show `Can send data out` for the network permission.
-- PV-01. The service worker caches the shell only. It never caches `/api/` and never reads the vault.
+- PV-01. The service worker caches the shell and static build assets only. A new build id changes the
+  cache name. It never caches `/api/`, another same-origin path or the vault.
