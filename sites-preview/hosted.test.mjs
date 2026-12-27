@@ -7,6 +7,7 @@ import {
   MAX_MESSAGES,
   MAX_OUTPUT_TOKENS,
   MAX_PROMPT_CHARS,
+  accessCodeVersion,
   bodyProblem,
   clampMaxTokens,
   dayKey,
@@ -89,7 +90,7 @@ function environment(overrides = {}) {
 }
 
 async function cookieFor() {
-  const session = await issueSession(SALT);
+  const session = await issueSession(SALT, Date.now(), { version: await accessCodeVersion(CODE) });
   return { id: session.id, header: `${COOKIE_NAME}=${session.value}` };
 }
 
@@ -509,5 +510,106 @@ describe("the hosted route", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("keyrig");
+  });
+
+  it("refuses an old cookie after the access code changes (finding 4)", async () => {
+    const env = environment({ DB: openDatabase() });
+    const unlock = await worker.fetch(unlockRequest(CODE, "203.0.113.30"), env);
+    expect(unlock.status).toBe(303);
+    const cookie = (unlock.headers.get("set-cookie") ?? "").split(";")[0];
+    const models = (overrides = {}) =>
+      worker.fetch(
+        new Request("https://keyrig.freebuff.page/api/ai/v1/models", { headers: { cookie } }),
+        { ...env, ...overrides },
+      );
+
+    expect((await models()).status).toBe(200);
+    expect((await models({ HOSTED_ACCESS_CODE: "another-code-value-1234" })).status).toBe(403);
+  });
+
+  it("counts a re-unlock against the same daily limit (finding 4)", async () => {
+    const database = openDatabase();
+    const env = environment({ DB: database });
+    const ip = "203.0.113.31";
+    const fetchSpy = vi.fn(
+      async () => new Response(STREAM, { status: 200, headers: { "content-type": "text/event-stream" } }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const first = await worker.fetch(unlockRequest(CODE, ip), env);
+    const firstCookie = (first.headers.get("set-cookie") ?? "").split(";")[0];
+    const answer = await worker.fetch(
+      chatRequest({ model: MODEL, messages: message() }, { cookie: firstCookie, "cf-connecting-ip": ip }),
+      env,
+    );
+    expect(answer.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    await database
+      .prepare("UPDATE hosted_usage SET calls = ? WHERE day = ? AND scope = 'user'")
+      .bind(LIMITS.user, dayKey())
+      .run();
+
+    const second = await worker.fetch(unlockRequest(CODE, ip), env);
+    expect(second.status).toBe(303);
+    const secondCookie = (second.headers.get("set-cookie") ?? "").split(";")[0];
+    const limited = await worker.fetch(
+      chatRequest({ model: MODEL, messages: message() }, { cookie: secondCookie, "cf-connecting-ip": ip }),
+      env,
+    );
+
+    expect(limited.status).toBe(429);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps hosted and backend sessions apart when secrets are equal (finding 4)", async () => {
+    const env = environment({
+      DB: openDatabase(),
+      BACKEND_SESSION_SALT: SALT,
+      FIRST_OWNER_TOKEN: "test-setup-token",
+    });
+    const signUp = await worker.fetch(
+      new Request("https://keyrig.freebuff.page/api/backend/account?mode=sign-up", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-keyrig-setup-token": "test-setup-token",
+        },
+        body: JSON.stringify({ account: { username: "alice", password: "correct-horse" } }),
+      }),
+      env,
+    );
+    expect(signUp.status).toBe(200);
+    const value = (signUp.headers.get("set-cookie") ?? "").split(";")[0].split("=")[1];
+    const models = await worker.fetch(
+      new Request("https://keyrig.freebuff.page/api/ai/v1/models", {
+        headers: { cookie: `${COOKIE_NAME}=${value}` },
+      }),
+      env,
+    );
+
+    expect(models.status).toBe(403);
+  });
+
+  it("sends security headers on the unlock page (finding 6)", async () => {
+    const response = await worker.fetch(
+      new Request("https://keyrig.freebuff.page/hosted"),
+      environment(),
+    );
+
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(response.headers.get("permissions-policy")).toContain("camera=()");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("sends nosniff on hosted JSON responses (finding 6)", async () => {
+    const response = await worker.fetch(
+      new Request("https://keyrig.freebuff.page/api/ai/v1/models"),
+      environment(),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });

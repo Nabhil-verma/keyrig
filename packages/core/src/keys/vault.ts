@@ -163,6 +163,14 @@ function fromBase64(value: string): Uint8Array {
   return bytes;
 }
 
+function hasBase64Length(value: string, bytes: number): boolean {
+  try {
+    return fromBase64(value).length === bytes;
+  } catch {
+    return false;
+  }
+}
+
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
@@ -258,6 +266,9 @@ export class KeyVault {
   async unlock(passphrase: string): Promise<void> {
     const blob = this.#readBlob();
     if (!blob) {
+      if (this.hasStoredVault()) {
+        throw vaultCorrupt();
+      }
       throw KeyrigError.fromCategory("invalid_request", {
         code: "vault_missing",
         message: "keyrig has no key vault. Create one with a passphrase.",
@@ -802,9 +813,13 @@ export class KeyVault {
       if (
         blob === null ||
         typeof blob !== "object" ||
+        blob.version !== 1 ||
+        blob.kdf !== "PBKDF2-SHA256" ||
         typeof blob.ciphertext !== "string" ||
         typeof blob.salt !== "string" ||
-        typeof blob.iv !== "string"
+        typeof blob.iv !== "string" ||
+        !hasBase64Length(blob.salt, 16) ||
+        !hasBase64Length(blob.iv, 12)
       ) {
         return null;
       }

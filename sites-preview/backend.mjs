@@ -39,6 +39,7 @@ export const ROLE_IDS = Object.freeze(["owner", "admin", "member", "viewer"]);
 export const ROLE_RANK = Object.freeze({ owner: 3, admin: 2, member: 1, viewer: 0 });
 
 const NOT_SET_UP = "The keyrig backend is not set up on this site.";
+const BACKEND_SESSION = Object.freeze({ scope: "backend" });
 const SIGN_IN_FIRST = "Sign in to use the keyrig backend.";
 const ACCOUNT_NAME = /^[A-Za-z0-9._-]{3,32}$/;
 const REFUSED = "That account name and password do not match.";
@@ -50,6 +51,10 @@ export const SIGN_IN_WINDOW_MS = 15 * 60_000;
 export const SIGN_IN_LOCK_MS = 15 * 60_000;
 export const SIGN_IN_MAX_NAME_FAILURES = 5;
 export const SIGN_IN_MAX_ADDRESS_FAILURES = 20;
+/** B6: sign-up limit. One address, one window, one count. */
+export const SIGN_UP_WINDOW_MS = 15 * 60_000;
+export const SIGN_UP_LOCK_MS = 15 * 60_000;
+export const SIGN_UP_MAX_ADDRESS_ATTEMPTS = 5;
 
 /** Test-only. The counters live in the store, so a new store starts clean. */
 export function resetSignInLimits() {
@@ -58,16 +63,6 @@ export function resetSignInLimits() {
 
 function lockedSeconds(entry, now) {
   return entry && entry.locked_until > now ? Math.ceil((entry.locked_until - now) / 1000) : 0;
-}
-
-async function addFailure(store, key, now, maximum) {
-  await store.recordSignInFailure({
-    key,
-    now,
-    windowMs: SIGN_IN_WINDOW_MS,
-    maximum,
-    lockMs: SIGN_IN_LOCK_MS,
-  });
 }
 
 async function clearFailures(store, keys) {
@@ -450,6 +445,8 @@ function json(status, body, headers = {}) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=300",
       ...headers,
     },
   });
@@ -494,7 +491,7 @@ async function signedIn(request, env, store) {
   if (value === null) {
     return null;
   }
-  const id = await readSession(value, saltOf(env));
+  const id = await readSession(value, saltOf(env), Date.now(), BACKEND_SESSION);
   if (id === null) {
     return null;
   }
@@ -527,11 +524,26 @@ async function accountRoute(request, env, store, url) {
 
   const username = normalizeAccountName(account.username);
   const password = account.password;
+  const now = Date.now();
+  const address = request.headers.get("cf-connecting-ip") ?? "unknown";
   let existing = await store.accountByName(username);
 
   if (mode === "sign-up") {
     if (existing !== null) {
       return problem(409, "account_exists", "That account is already on this site. Sign in instead.");
+    }
+    // B6: reserve one sign-up slot before the password hash runs.
+    const reserved = await store.reserveAuthAttempt({
+      key: `sign-up:${address}`,
+      now,
+      windowMs: SIGN_UP_WINDOW_MS,
+      maximum: SIGN_UP_MAX_ADDRESS_ATTEMPTS,
+      lockMs: SIGN_UP_LOCK_MS,
+    });
+    if (reserved === null) {
+      return problem(429, "sign_up_locked", "Too many sign-up attempts. Wait, then try again.", {
+        "retry-after": String(Math.ceil(SIGN_UP_LOCK_MS / 1000)),
+      });
     }
     // B5: the first person on a new deployment must hold the setup token.
     if ((await store.listAccounts()).length === 0) {
@@ -551,8 +563,6 @@ async function accountRoute(request, env, store, url) {
     }
     existing = created;
   } else {
-    const now = Date.now();
-    const address = request.headers.get("cf-connecting-ip") ?? "unknown";
     const keys = [`name:${username}`, `address:${address}`];
     const nameEntry = await store.readSignInFailure(keys[0]);
     const addressEntry = await store.readSignInFailure(keys[1]);
@@ -562,6 +572,24 @@ async function accountRoute(request, env, store, url) {
         "retry-after": String(wait),
       });
     }
+    // B6: reserve each attempt atomically before PBKDF2 runs, so parallel tries cannot pass the lock check.
+    for (const [key, maximum] of [
+      [keys[0], SIGN_IN_MAX_NAME_FAILURES],
+      [keys[1], SIGN_IN_MAX_ADDRESS_FAILURES],
+    ]) {
+      const reserved = await store.reserveAuthAttempt({
+        key,
+        now,
+        windowMs: SIGN_IN_WINDOW_MS,
+        maximum,
+        lockMs: SIGN_IN_LOCK_MS,
+      });
+      if (reserved === null) {
+        return problem(429, "sign_in_locked", "Too many sign-in attempts. Wait, then try again.", {
+          "retry-after": String(Math.ceil(SIGN_IN_LOCK_MS / 1000)),
+        });
+      }
+    }
     const accepted =
       existing !== null ? await verifyPassword(password, existing.password) : false;
     if (existing === null) {
@@ -569,14 +597,12 @@ async function accountRoute(request, env, store, url) {
       await hashPassword(password);
     }
     if (!accepted) {
-      await addFailure(store, keys[0], now, SIGN_IN_MAX_NAME_FAILURES);
-      await addFailure(store, keys[1], now, SIGN_IN_MAX_ADDRESS_FAILURES);
       return problem(403, "account_refused", REFUSED);
     }
     await clearFailures(store, keys);
   }
 
-  const session = await issueSession(saltOf(env));
+  const session = await issueSession(saltOf(env), Date.now(), BACKEND_SESSION);
   await store.createSession({
     id: session.id,
     username,
@@ -738,7 +764,8 @@ async function signOutRoute(request, env, store) {
     return problem(405, "method_not_allowed", "Use POST to sign out.", { allow: "POST" });
   }
   const value = readCookie(request.headers.get("cookie"), BACKEND_COOKIE);
-  const id = value === null ? null : await readSession(value, saltOf(env));
+  const id =
+    value === null ? null : await readSession(value, saltOf(env), Date.now(), BACKEND_SESSION);
   if (id !== null) {
     await store.endSession(id);
   }
@@ -990,17 +1017,31 @@ export function d1Store(db) {
       null,
     readSignInFailure: (key) =>
       first("SELECT key, count, first_at, locked_until FROM backend_sign_in WHERE key = ?", key),
-    recordSignInFailure: async ({ key, now, windowMs, maximum, lockMs }) => {
-      await ensureSchema();
-      await db.batch([
-        db.prepare("DELETE FROM backend_sign_in WHERE ? - first_at > ?").bind(now, windowMs),
-        db
-          .prepare(
-            "INSERT INTO backend_sign_in (key, count, first_at, locked_until) VALUES (?, 1, ?, 0) ON CONFLICT(key) DO UPDATE SET count = count + 1, locked_until = CASE WHEN count + 1 >= ? THEN ? ELSE locked_until END",
-          )
-          .bind(key, now, maximum, now + lockMs),
-      ]);
-    },
+    // B6: one statement checks the lock and counts the attempt, so parallel requests cannot overrun it.
+    reserveAuthAttempt: ({ key, now, windowMs, maximum, lockMs }) =>
+      first(
+        "INSERT INTO backend_sign_in (key, count, first_at, locked_until) VALUES (?, 1, ?, 0) " +
+          "ON CONFLICT(key) DO UPDATE SET " +
+          "count = CASE WHEN ? - first_at > ? THEN 1 ELSE count + 1 END, " +
+          "first_at = CASE WHEN ? - first_at > ? THEN ? ELSE first_at END, " +
+          "locked_until = CASE WHEN (CASE WHEN ? - first_at > ? THEN 1 ELSE count + 1 END) >= ? THEN ? ELSE 0 END " +
+          "WHERE locked_until <= ? OR ? - first_at > ? " +
+          "RETURNING count, first_at, locked_until",
+        key,
+        now,
+        now,
+        windowMs,
+        now,
+        windowMs,
+        now,
+        now,
+        windowMs,
+        maximum,
+        now + lockMs,
+        now,
+        now,
+        windowMs,
+      ),
     clearSignInFailures: async (keys) => {
       await ensureSchema();
       if (keys.length === 0) {
@@ -1109,10 +1150,11 @@ export async function backendRoute(request, env, pathname) {
   }
   // B10: no fallback secret. A backend without one refuses to run.
   if (sessionSecret(env) === null) {
+    console.error("keyrig backend is not set up: set BACKEND_SESSION_SALT to a long random value.");
     return problem(
       503,
       "no_session_secret",
-      "The keyrig backend has no session secret. Set BACKEND_SESSION_SALT to a long random value.",
+      "The keyrig backend is not set up on this site. Ask the site owner to finish setup.",
     );
   }
   try {

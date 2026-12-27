@@ -4,20 +4,10 @@
 name: Antigravity Agent
 
 on:
+  # The current app hands the agent its connection as the ANTIGRAVITY_RELAY secret,
+  # which GitHub masks. Do not add pairing inputs: workflow inputs show in public
+  # run logs.
   workflow_dispatch:
-    # Only older app versions send these; the current app hands the agent its
-    # connection as the ANTIGRAVITY_RELAY secret instead, which GitHub masks
-    # (inputs are printed in the run log, public for public repositories).
-    inputs:
-      pair:
-        description: Pairing id created by the Antigravity app
-        required: false
-      token:
-        description: One-time pairing token
-        required: false
-      expires:
-        description: Invitation expiry (unix seconds)
-        required: false
 
 permissions:
   contents: write
@@ -42,13 +32,17 @@ jobs:
 
       - name: Install agent
         run: |
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 https://antigravity.google/cli/install.sh | bash
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o install-antigravity.sh https://antigravity.google/cli/install.sh
+          echo "588bcc376fb7c3ba60f3720bccb3c431644e1e19aebffb32db2be857dcbd15d5  install-antigravity.sh" | sha256sum -c -
+          bash install-antigravity.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           mkdir -p "$RUNNER_TEMP/agent" && cd "$RUNNER_TEMP/agent"
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o bridge.mjs https://antigravity.luch.dev/cloud/bridge-bfed143a5729.mjs
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o start-cloud-bridge.mjs https://antigravity.luch.dev/cloud/start-cloud-bridge-e9189556a93e.mjs
           printf '%s  %s\n' bfed143a5729b2fb96120d2af9c9dd8b02c97bd7751a78d828f77899a6afaa49 bridge.mjs e9189556a93e717078e9927b126b9b74b2c12763d883ac38c39d4f8e978d8eaf start-cloud-bridge.mjs | sha256sum -c -
-          npm install --no-audit --no-fund --silent node-pty@1.1.0
+          cp "$GITHUB_WORKSPACE/.github/agent/package.json" "$GITHUB_WORKSPACE/.github/agent/package-lock.json" .
+          npm ci --no-audit --no-fund --silent
 
       - name: Configure git author
         run: |
@@ -70,7 +64,4 @@ jobs:
       - name: Run agent
         env:
           ANTIGRAVITY_RELAY: ${{ secrets.ANTIGRAVITY_RELAY }}
-          ANTIGRAVITY_PAIR_ID: ${{ inputs.pair }}
-          ANTIGRAVITY_PAIR_TOKEN: ${{ inputs.token }}
-          ANTIGRAVITY_PAIR_EXPIRES: ${{ inputs.expires }}
         run: node "$RUNNER_TEMP/agent/start-cloud-bridge.mjs"

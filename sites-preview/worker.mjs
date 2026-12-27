@@ -20,6 +20,7 @@ import { readTextLimited } from "./body.mjs";
 import { githubRelayRoute } from "./githubRelay.mjs";
 import {
   MAX_BODY_CHARS,
+  accessCodeVersion,
   bodyProblem,
   dayKey,
   exceededScope,
@@ -69,6 +70,8 @@ function json(status, body, headers = {}) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=300",
       ...headers,
     },
   });
@@ -81,6 +84,11 @@ function html(status, body, headers = {}) {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
+      "content-security-policy":
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "permissions-policy": "camera=(), microphone=(), geolocation=()",
+      "strict-transport-security": "max-age=300",
       ...headers,
     },
   });
@@ -117,10 +125,14 @@ function saltOf(env) {
 
 async function sessionOf(request, env) {
   const salt = saltOf(env);
-  if (salt === null) {
+  if (salt === null || typeof env.HOSTED_ACCESS_CODE !== "string") {
     return null;
   }
-  return readSession(readCookie(request.headers.get("cookie")), salt);
+  const version = await accessCodeVersion(env.HOSTED_ACCESS_CODE);
+  return readSession(readCookie(request.headers.get("cookie")), salt, Date.now(), {
+    scope: "hosted",
+    version,
+  });
 }
 
 async function hostedPage(request, env) {
@@ -225,10 +237,21 @@ async function hostedPage(request, env) {
   } catch {
     // A cleared counter is best effort. The correct code still opens the route.
   }
-  const session = await issueSession(salt);
+  const version = await accessCodeVersion(env.HOSTED_ACCESS_CODE);
+  // One user id for one hashed address, so a re-unlock cannot reset the daily user limit.
+  const session = await issueSession(salt, Date.now(), {
+    scope: "hosted",
+    version,
+    id: address.slice(0, 32),
+  });
   return new Response(null, {
     status: 303,
-    headers: { location: "/app", "set-cookie": sessionCookie(session.value), "cache-control": "no-store" },
+    headers: {
+      location: "/app",
+      "set-cookie": sessionCookie(session.value),
+      "cache-control": "no-store",
+      "strict-transport-security": "max-age=300",
+    },
   });
 }
 
@@ -372,6 +395,7 @@ async function hostedChat(request, env, userId) {
       "content-type": response.headers.get("content-type") ?? "text/event-stream; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=300",
     },
   });
 }

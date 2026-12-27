@@ -123,4 +123,27 @@ describe("D-07 the Worker attaches the backend when DB is present", () => {
     expect(response.status).toBe(404);
     expect((await response.json()).error.code).toBe("no_route");
   });
+
+  it("sends nosniff on backend and GitHub JSON responses (finding 6)", async () => {
+    const backend = await worker.fetch(get("/api/backend/account"), { ASSETS: assets() });
+    expect(backend.status).toBe(503);
+    expect(backend.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const github = await worker.fetch(get("/api/github/device/code"), { ASSETS: assets() });
+    expect(github.status).toBe(405);
+    expect(github.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("sends HSTS on Worker HTML and JSON responses (finding 5)", async () => {
+    const html = await worker.fetch(get("/hosted"), {});
+    expect(html.status).toBe(200);
+    const json = await worker.fetch(get("/api/ai/v1/models"), { ASSETS: assets() });
+    expect(json.status).toBe(503);
+    const backend = await worker.fetch(get("/api/backend/account"), { ASSETS: assets() });
+    const github = await worker.fetch(get("/api/github/device/code"), { ASSETS: assets() });
+
+    for (const response of [html, json, backend, github]) {
+      expect(response.headers.get("strict-transport-security")).toBe("max-age=300");
+    }
+  });
 });

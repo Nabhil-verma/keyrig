@@ -122,6 +122,50 @@ describe("KS-02 the vault encrypts keys before it saves them", () => {
     await second.unlock("a new long passphrase");
     expect(second.getSecret(view.id)).toBe(SECRET);
   });
+
+  it("refuses a stored salt that is not 16 bytes", async () => {
+    const { vault, storage } = await unlockedVault();
+    vault.lock();
+    const raw = JSON.parse(storage.getItem(VAULT_STORAGE_KEY) ?? "{}");
+    raw.data.salt = btoa("short-salt");
+    storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(raw));
+
+    const second = new KeyVault({ storage, iterations: 1000 });
+    await expect(second.unlock(PASSPHRASE)).rejects.toMatchObject({ code: "vault_corrupt" });
+  });
+
+  it("refuses a stored IV that is not 12 bytes", async () => {
+    const { vault, storage } = await unlockedVault();
+    vault.lock();
+    const raw = JSON.parse(storage.getItem(VAULT_STORAGE_KEY) ?? "{}");
+    raw.data.iv = btoa("short-iv");
+    storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(raw));
+
+    const second = new KeyVault({ storage, iterations: 1000 });
+    await expect(second.unlock(PASSPHRASE)).rejects.toMatchObject({ code: "vault_corrupt" });
+  });
+
+  it("refuses a stored kdf that keyrig does not know", async () => {
+    const { vault, storage } = await unlockedVault();
+    vault.lock();
+    const raw = JSON.parse(storage.getItem(VAULT_STORAGE_KEY) ?? "{}");
+    raw.data.kdf = "scrypt";
+    storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(raw));
+
+    const second = new KeyVault({ storage, iterations: 1000 });
+    await expect(second.unlock(PASSPHRASE)).rejects.toMatchObject({ code: "vault_corrupt" });
+  });
+
+  it("refuses a stored version that keyrig does not know", async () => {
+    const { vault, storage } = await unlockedVault();
+    vault.lock();
+    const raw = JSON.parse(storage.getItem(VAULT_STORAGE_KEY) ?? "{}");
+    raw.data.version = 2;
+    storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(raw));
+
+    const second = new KeyVault({ storage, iterations: 1000 });
+    await expect(second.unlock(PASSPHRASE)).rejects.toMatchObject({ code: "vault_corrupt" });
+  });
 });
 
 function storedIterations(storage: ReturnType<typeof createMemoryStorage>): number {

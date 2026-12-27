@@ -10,6 +10,7 @@ export function createSqliteD1() {
     let bound = [];
 
     const prepared = {
+      sql,
       bind(...args) {
         bound = args;
         return prepared;
@@ -45,7 +46,8 @@ export function createSqliteD1() {
       try {
         const results = [];
         for (const statement of statements) {
-          results.push(await statement.run());
+          const reads = /^\s*(SELECT|WITH)\b/i.test(statement.sql ?? "") || /\bRETURNING\b/i.test(statement.sql ?? "");
+          results.push(await (reads ? statement.all() : statement.run()));
         }
         database.exec("COMMIT");
         return results;

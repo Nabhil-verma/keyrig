@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { d1Store } from "./backend.mjs";
+import { createSqliteD1 } from "./testSqliteD1.mjs";
 import {
   BACKEND_FIELDS,
   FIRST_OWNER_SETUP_HEADER,
@@ -122,17 +124,19 @@ function memoryStore() {
       const row = signInFailures.get(key);
       return row === undefined ? null : { ...row };
     },
-    async recordSignInFailure({ key, now, windowMs, maximum, lockMs }) {
+    async reserveAuthAttempt({ key, now, windowMs, maximum, lockMs }) {
       const current = signInFailures.get(key);
-      const entry =
-        current === undefined || now - current.first_at > windowMs
-          ? { key, count: 0, first_at: now, locked_until: 0 }
-          : current;
+      const stale = current === undefined || now - current.first_at > windowMs;
+      if (current !== undefined && !stale && current.locked_until > now) {
+        return null;
+      }
+      const entry = stale ? { key, count: 0, first_at: now, locked_until: 0 } : current;
       entry.count += 1;
       if (entry.count >= maximum) {
         entry.locked_until = now + lockMs;
       }
       signInFailures.set(key, entry);
+      return { ...entry };
     },
     async clearSignInFailures(keys) {
       for (const key of keys) {
@@ -854,6 +858,92 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
     expect(response.status).toBe(403);
     expect((await response.json()).error.message).toBe("The last owner keeps the owner role.");
     expect(store.accounts.get("bob").role).toBe("viewer");
+  });
+
+  it("B6 counts parallel sign-in attempts before password work (finding 2)", async () => {
+    const store = memoryStore();
+    await signedUp(store, "alice");
+    const wrong = () =>
+      post("/api/backend/account?mode=sign-in", {
+        account: { username: "alice", password: "the-wrong-password" },
+      });
+    const attempts = await Promise.all(Array.from({ length: 25 }, () => route(wrong(), store)));
+    const statuses = attempts.map((response) => response.status);
+    const next = await route(wrong(), store);
+
+    expect(statuses.filter((status) => status === 403)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(20);
+    expect(next.status).toBe(429);
+  });
+
+  it("B6 counts parallel sign-in attempts in the D1 store before password work (finding 2)", async () => {
+    const database = createSqliteD1();
+    try {
+      const store = d1Store(database);
+      const signUp = await routeWithStore(
+        post("/api/backend/account?mode=sign-up", {
+          account: { username: "alice", password: "correct-horse" },
+        }),
+        ENV,
+        "/api/backend/account",
+        store,
+      );
+      expect(signUp.status).toBe(200);
+      const wrong = () =>
+        post("/api/backend/account?mode=sign-in", {
+          account: { username: "alice", password: "the-wrong-password" },
+        });
+      const attempts = await Promise.all(
+        Array.from({ length: 25 }, () =>
+          routeWithStore(wrong(), ENV, "/api/backend/account", store),
+        ),
+      );
+      const statuses = attempts.map((response) => response.status);
+      const next = await routeWithStore(wrong(), ENV, "/api/backend/account", store);
+
+      expect(statuses.filter((status) => status === 403)).toHaveLength(5);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(20);
+      expect(next.status).toBe(429);
+    } finally {
+      database.close();
+    }
+  });
+
+  it("B6 limits sign-up attempts by address before PBKDF2 (finding 8)", async () => {
+    const store = memoryStore();
+    const signUp = (username) =>
+      route(
+        post("/api/backend/account?mode=sign-up", {
+          account: { username, password: "correct-horse" },
+        }),
+        store,
+      );
+    for (let index = 0; index < 5; index += 1) {
+      expect((await signUp(`user${index}`)).status).toBe(200);
+    }
+    const spy = vi.spyOn(globalThis.crypto.subtle, "deriveBits");
+    try {
+      const limited = await signUp("user5");
+      expect(limited.status).toBe(429);
+      expect((await limited.json()).error.code).toBe("sign_up_locked");
+      expect(spy).not.toHaveBeenCalled();
+      expect(store.accounts.has("user5")).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("B10 keeps the setup variable name out of the response (finding 11)", async () => {
+    const response = await backendRoute(
+      get("/api/backend/tools"),
+      { DB: { prepare() { throw new Error("must not run"); } } },
+      "/api/backend/tools",
+    );
+    const body = await response.text();
+
+    expect(response.status).toBe(503);
+    expect(JSON.parse(body).error.code).toBe("no_session_secret");
+    expect(body).not.toContain("BACKEND_SESSION_SALT");
   });
 
   it("stops reading a chunked body at the limit (P5-06)", async () => {

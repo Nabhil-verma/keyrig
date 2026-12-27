@@ -52,3 +52,16 @@ describe("P5-01 and P5-09 the Content-Security-Policy keeps the known hosts", ()
     expect(text).not.toContain("unsafe-eval");
   });
 });
+
+describe("finding 5 the HSTS header uses a short max-age without preload", () => {
+  const configs = [
+    ["Netlify headers", read("../../public/_headers")],
+    ["Vercel headers", read("../../vercel.json")],
+  ] as const;
+
+  it.each(configs)("sets Strict-Transport-Security in the %s", (_name, text) => {
+    expect(text).toMatch(/strict-transport-security/i);
+    expect(text).toContain("max-age=300");
+    expect(text.toLowerCase()).not.toContain("preload");
+  });
+});

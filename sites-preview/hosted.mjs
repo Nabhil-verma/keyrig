@@ -140,8 +140,19 @@ export async function hashAddress(address, salt) {
 export const COOKIE_NAME = "keyrig_hosted";
 export const COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 
-function cookieKey(salt) {
-  return `${salt}|hosted-cookie`;
+function cookieKey(salt, scope) {
+  return `${salt}|${scope}-cookie`;
+}
+
+/** A fingerprint of the access code. A code change revokes old hosted sessions. */
+export async function accessCodeVersion(code) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`keyrig-access-code|${String(code)}`),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 /** Compare two strings without an early exit. */
@@ -166,30 +177,34 @@ function randomHex(bytes) {
     .join("");
 }
 
-async function signature(id, expires, salt) {
+async function signature(id, expires, salt, scope, version) {
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(cookieKey(salt)),
+    new TextEncoder().encode(cookieKey(salt, scope)),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
-  const data = new TextEncoder().encode(`keyrig-hosted|${id}|${expires}`);
+  const data = new TextEncoder().encode(`keyrig-${scope}|${version}|${id}|${expires}`);
   const digest = await crypto.subtle.sign("HMAC", key, data);
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 }
 
-/** A new session value. The id is random, so two visitors never share a budget. */
-export async function issueSession(salt, now = Date.now()) {
-  const id = randomHex(16);
+/** A new session value. The scope and version keep routes and access codes apart. */
+export async function issueSession(salt, now = Date.now(), options = {}) {
+  const { scope = "hosted", version = "", id = randomHex(16) } = options;
   const expires = Math.floor(now / 1000) + COOKIE_MAX_AGE;
-  return { id, value: `${id}.${expires}.${await signature(id, expires, salt)}` };
+  return {
+    id,
+    value: `${id}.${expires}.${await signature(id, expires, salt, scope, version)}`,
+  };
 }
 
 /** The session id, or null when the value is absent, expired or altered. */
-export async function readSession(value, salt, now = Date.now()) {
+export async function readSession(value, salt, now = Date.now(), options = {}) {
+  const { scope = "hosted", version = "" } = options;
   if (typeof value !== "string") {
     return null;
   }
@@ -205,7 +220,7 @@ export async function readSession(value, salt, now = Date.now()) {
   if (expires * 1000 <= now) {
     return null;
   }
-  const expected = await signature(id, expires, salt);
+  const expected = await signature(id, expires, salt, scope, version);
   return safeEqual(given, expected) ? id : null;
 }
 

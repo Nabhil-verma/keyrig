@@ -22,6 +22,8 @@ function reply(status, body, headers = {}) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=300",
       ...headers,
     },
   });

@@ -18,6 +18,11 @@ function isCacheable(pathname) {
   );
 }
 
+// The hosted unlock page and files with an extension are not app shell routes.
+function isAppRoute(pathname) {
+  return pathname !== "/hosted" && !/\.[a-z0-9]+$/i.test(pathname);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
@@ -53,7 +58,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && response.type === "basic") {
+          if (response.ok && response.type === "basic" && isAppRoute(url.pathname)) {
             const copy = response.clone();
             void caches.open(CACHE).then((cache) => cache.put("/index.html", copy));
           }

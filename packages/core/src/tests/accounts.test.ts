@@ -2,6 +2,7 @@ import { createMemoryStorage, KeyrigError } from "@keyrig/shared";
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS_STORAGE_KEY,
+  MAX_VAULT_IMPORT_BYTES,
   accountStorage,
   createVaultExport,
   importVault,
@@ -239,6 +240,19 @@ describe("vault export and import", () => {
       }),
     );
     expect(wrongVersion.code).toBe("import_invalid");
+  });
+
+  it("refuses an export over 2 MB before writing", async () => {
+    const source = createMemoryStorage();
+    const alice = await signUp({ ...options(source), username: "alice", password: PASSWORD });
+    const file = createVaultExport({ username: "alice", vault: alice.vault });
+    const huge = { ...file, padding: "é".repeat(MAX_VAULT_IMPORT_BYTES / 2 + 100) };
+    const target = createMemoryStorage();
+
+    const error = await failureOf(importVault({ storage: target, file: huge, password: PASSWORD }));
+    expect(error.code).toBe("import_too_large");
+    expect(listAccounts(target)).toEqual([]);
+    expect(accountStorage(target, "alice").getItem(VAULT_STORAGE_KEY)).toBeNull();
   });
 });
 

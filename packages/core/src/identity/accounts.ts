@@ -254,6 +254,19 @@ export async function importVault(input: {
   if (!isVaultExport(input.file)) {
     throw invalid();
   }
+  let importBytes: number;
+  try {
+    importBytes = new TextEncoder().encode(JSON.stringify(input.file)).length;
+  } catch {
+    importBytes = Number.POSITIVE_INFINITY;
+  }
+  if (importBytes > MAX_VAULT_IMPORT_BYTES) {
+    throw KeyrigError.fromCategory("invalid_request", {
+      code: "import_too_large",
+      message: "The file is too large to be a keyrig vault.",
+      action: "check_settings",
+    });
+  }
   // Backlog #8: check the work factor before the first write. An old vault is
   // allowed, because unlock upgrades it. A count outside the range is refused.
   const notice = inspectVaultImport(input.file, input.iterations ?? PBKDF2_ITERATIONS);
