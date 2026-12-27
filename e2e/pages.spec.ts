@@ -61,8 +61,9 @@ test("the marketplace and the requests pages work without the backend", async ({
   await expect(page.getByRole("heading", { name: /Ask for the next part/ })).toBeVisible();
   await expect(page.getByText("The backend is off on this site.")).toBeVisible();
 
-  // 3. A request works on this device and its vote is visible.
+  // 3. A local suggestion needs no captcha. Its vote is visible.
   await page.getByLabel("Title").fill("Export the week cost as CSV");
+  await expect(page.getByText("The captcha is not set up on this site.")).toHaveCount(0);
   await page.getByRole("button", { name: "Send the request" }).click();
   await expect(page.getByText("Saved on this device.")).toBeVisible();
   await expect(

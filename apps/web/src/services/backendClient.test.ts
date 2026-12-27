@@ -166,3 +166,39 @@ describe("N-04 the first-owner setup token travels on sign-up only", () => {
     expect(headers["x-keyrig-setup-token"]).toBeUndefined();
   });
 });
+
+describe("D-07 the captcha header and the bug report field", () => {
+  it("D-07 sends the captcha header and only the featureRequests field", async () => {
+    const { calls, fetchImpl } = fakeFetch(201, { featureRequest: { id: "r1" } });
+    const client = createBackendClient(fetchImpl);
+
+    await client.submitRequest("Add a cost export", "A CSV file.", "captcha-token-1");
+
+    const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(["featureRequests"]);
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers["x-keyrig-captcha"]).toBe("captcha-token-1");
+  });
+
+  it("D-07 sends a bug report with the captcha header and sets a tag", async () => {
+    const submitted = fakeFetch(201, { bugReport: { id: "b1" } });
+    const submit = createBackendClient(submitted.fetchImpl);
+    await submit.submitBugReport("The export button fails", "It stops on step 2.", "captcha-token-2");
+    const body = JSON.parse(String(submitted.calls[0]?.init?.body)) as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(["bugReports"]);
+    const headers = submitted.calls[0]?.init?.headers as Record<string, string>;
+    expect(headers["x-keyrig-captcha"]).toBe("captcha-token-2");
+
+    const listed = fakeFetch(200, { bugReports: [{ id: "b1", tag: "approved" }] });
+    const list = createBackendClient(listed.fetchImpl);
+    expect(await list.listBugReports()).toEqual([{ id: "b1", tag: "approved" }]);
+    expect(listed.calls[0]?.path).toBe("/api/backend/bug-reports");
+
+    const tagged = fakeFetch(200, { bugReport: { id: "b1", tag: "approved" } });
+    const tag = createBackendClient(tagged.fetchImpl);
+    await tag.setBugReportTag("b1", "approved", "We can reproduce it.");
+    expect(tagged.calls[0]?.path).toBe("/api/backend/bug-report-tag");
+    const tagBody = JSON.parse(String(tagged.calls[0]?.init?.body)) as { bugReports: unknown };
+    expect(tagBody.bugReports).toEqual({ id: "b1", tag: "approved", reason: "We can reproduce it." });
+  });
+});

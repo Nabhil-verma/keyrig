@@ -14,6 +14,9 @@ const MarketplacePage = lazy(() =>
 const RequestsPage = lazy(() =>
   import("../pages/RequestsPage").then((module) => ({ default: module.RequestsPage })),
 );
+const HelpPage = lazy(() =>
+  import("../pages/HelpPage").then((module) => ({ default: module.HelpPage })),
+);
 // The workspace loads on the first visit to /app, then stays mounted.
 const Workspace = lazy(() => import("./WorkspaceScreen"));
 import { Link, useRoute, type Route } from "./router";
@@ -69,6 +72,8 @@ function renderPage(route: Route) {
       return <MarketplacePage />;
     case "/requests":
       return <RequestsPage />;
+    case "/help":
+      return <HelpPage />;
     default:
       return <NotFoundPage />;
   }

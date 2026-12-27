@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { d1Store } from "./backend.mjs";
+import { d1Store, routeWithStore } from "./backend.mjs";
 import { createSqliteD1 } from "./testSqliteD1.mjs";
 
 const databases = [];
@@ -37,6 +37,7 @@ describe("D-07 the D1 store keeps the backend rows", () => {
         "backend_requests",
         "backend_request_meta",
         "backend_request_votes",
+        "backend_bug_reports",
         "backend_votes",
       ]),
     );
@@ -47,6 +48,8 @@ describe("D-07 the D1 store keeps the backend rows", () => {
       ["backend_tools", "backend_tools_created"],
       ["backend_requests", "backend_requests_created"],
       ["backend_request_votes", "backend_request_votes_request"],
+      ["backend_bug_reports", "backend_bug_reports_created"],
+      ["backend_bug_reports", "backend_bug_reports_tag"],
       ["backend_votes", "backend_votes_tool"],
     ]) {
       const names = (await rows(database, `PRAGMA index_list('${table}')`)).map((row) => row.name);
@@ -190,6 +193,26 @@ describe("D-07 the D1 store keeps the backend rows", () => {
     expect(vote.up).toBe(0);
   });
 
+  it("stores a bug report and its tag in the D1 rows (D-07)", async () => {
+    const { store } = openStore();
+    await store.createBugReport({
+      id: "bug-1",
+      username: "alice",
+      title: "The export button fails",
+      detail: "It stops on step 2.",
+      createdAt: "2026-11-04T00:00:00.000Z",
+    });
+    expect((await store.listBugReports(10))[0].tag).toBe("open");
+
+    expect(await store.setBugReportTag("missing", "approved", "No row.", 1)).toBe(false);
+    expect(await store.setBugReportTag("bug-1", "approved", "We can reproduce it.", 1_000)).toBe(true);
+    const [stored] = await store.listBugReports(10);
+    expect(stored.title).toBe("The export button fails");
+    expect(stored.tag).toBe("approved");
+    expect(stored.tag_reason).toBe("We can reproduce it.");
+    expect(stored.tagged_at).toBe(1_000);
+  });
+
   it("keeps one owner when two owner demotions run at once (P5-05)", async () => {
     const { store } = openStore();
     await store.createAccount({ username: "alice", password: "hash-a" });
@@ -205,5 +228,105 @@ describe("D-07 the D1 store keeps the backend rows", () => {
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(await store.ownerCount()).toBe(1);
+  });
+});
+
+describe("D-07 the bug report delete rules", () => {
+  const DAY = 24 * 60 * 60_000;
+  const AT = Date.UTC(2026, 10, 4, 10, 0, 0);
+
+  async function seed(store, id, tag, taggedAt) {
+    await store.createBugReport({
+      id,
+      username: "alice",
+      title: `Report ${id}`,
+      detail: "",
+      createdAt: "2026-11-04T00:00:00.000Z",
+    });
+    if (tag !== "open") {
+      expect(await store.setBugReportTag(id, tag, "Reason.", taggedAt)).toBe(true);
+    }
+  }
+
+  it("D-07 deletes a denied bug report 3 days after the tag", async () => {
+    const { store } = openStore();
+    await seed(store, "denied-1", "denied", AT);
+
+    await store.cleanupBugReports(AT + 3 * DAY - 1);
+    expect((await store.listBugReports(10)).map((row) => row.id)).toEqual(["denied-1"]);
+    await store.cleanupBugReports(AT + 3 * DAY);
+    expect(await store.listBugReports(10)).toHaveLength(0);
+  });
+
+  it("D-07 removes a bug report tagged completed", async () => {
+    const { store } = openStore();
+    await seed(store, "done-1", "completed", AT);
+
+    await store.cleanupBugReports(AT);
+    expect(await store.listBugReports(10)).toHaveLength(0);
+  });
+
+  it("D-07 keeps an approved bug report until it gets the tag completed", async () => {
+    const { store } = openStore();
+    await seed(store, "approved-1", "approved", AT);
+
+    await store.cleanupBugReports(AT + 365 * DAY);
+    expect((await store.listBugReports(10)).map((row) => row.id)).toEqual(["approved-1"]);
+
+    expect(await store.setBugReportTag("approved-1", "completed", "Fixed.", AT + 365 * DAY)).toBe(true);
+    await store.cleanupBugReports(AT + 365 * DAY);
+    expect(await store.listBugReports(10)).toHaveLength(0);
+  });
+
+  it("D-07 deletes an ignored bug report 1 month after the tag", async () => {
+    const { store } = openStore();
+    await seed(store, "ignored-1", "ignored", AT);
+
+    await store.cleanupBugReports(AT + 30 * DAY - 1);
+    expect((await store.listBugReports(10)).map((row) => row.id)).toEqual(["ignored-1"]);
+    await store.cleanupBugReports(AT + 30 * DAY);
+    expect(await store.listBugReports(10)).toHaveLength(0);
+  });
+
+  it("D-07 restarts the timer when a report gets a new tag", async () => {
+    const { store } = openStore();
+    await seed(store, "tagged-1", "denied", AT);
+
+    expect(await store.setBugReportTag("tagged-1", "approved", "Not a bug.", AT + DAY)).toBe(true);
+    await store.cleanupBugReports(AT + 4 * DAY);
+    expect((await store.listBugReports(10)).map((row) => row.id)).toEqual(["tagged-1"]);
+  });
+});
+
+describe("PR-04 the request list uses the shape the app reads", () => {
+  it("PR-04 maps a D1 request row to the app fields", async () => {
+    const { store } = openStore();
+    await store.createRequest({
+      id: "r1",
+      username: "alice",
+      title: "Add a cost export",
+      detail: "Week by week.",
+      createdAt: "2026-11-04T00:00:00.000Z",
+    });
+    await store.setRequestStatus("r1", "planned", "Next release.");
+
+    const response = await routeWithStore(
+      new Request("https://keyrig.example/api/backend/requests"),
+      {},
+      "/api/backend/requests",
+      store,
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).featureRequests[0]).toEqual({
+      id: "r1",
+      username: "alice",
+      title: "Add a cost export",
+      detail: "Week by week.",
+      status: "planned",
+      statusReason: "Next release.",
+      votes: 0,
+      voted: false,
+      createdAt: "2026-11-04T00:00:00.000Z",
+    });
   });
 });

@@ -102,6 +102,8 @@ cp apps/web/.env.example apps/web/.env
 | ----------------------- | ------------------------------------------------------------------- |
 | `VITE_GOOGLE_CLIENT_ID` | Optional public client ID for the Google recovery email flow.       |
 | `VITE_GITHUB_CLIENT_ID` | Optional public client ID for the relayed GitHub device flow. It needs the hosted Worker. |
+| `VITE_TURNSTILE_SITE_KEY` | Public Cloudflare Turnstile site key for the captcha on the suggestions and bug report pages. |
+| `TURNSTILE_SECRET_KEY` | Worker secret that checks the captcha token. The backend refuses a submission without it. |
 | `GITHUB_CLIENT_ID` | The server client ID of the Worker GitHub relay. The relay refuses every call when it is empty. |
 
 WARNING: Never place a private key, a client secret or an API credential in an environment file.
@@ -139,6 +141,7 @@ WARNING: Never place a private key, a client secret or an API credential in an e
 - **MCP connectors.** Connects to external Model Context Protocol servers over SSE and HTTP transport.
 - **3D scene rendering.** Renders 3D scenes with three.js when a model outputs scene data.
 - **Encrypted export.** Exports the encrypted vault to a backup file that you can restore on another device.
+- **Bug reports and suggestions.** The Help page stores bug reports in the optional backend. An owner or an admin reviews each report with a tag. The forms need a Cloudflare Turnstile captcha when they use the backend. Local suggestions work offline.
 - **Zero telemetry by default.** Sends no prompts, keys, chat history or telemetry events to a remote server.
 
 ---
@@ -178,7 +181,8 @@ important changes:
 - A vault write checks a generation counter, and another tab signs this tab out (B8). The vault also
   locks after an idle time and after the tab stays hidden (#4).
 - The backend needs `BACKEND_SESSION_SALT`, a first-owner setup token, sign-in limits and case-insensitive
-  account names (B5, B6, B7, B10).
+  account names (B5, B6, B7, B10). The suggestions and bug report forms need `VITE_TURNSTILE_SITE_KEY`
+  at build time and `TURNSTILE_SECRET_KEY` on the Worker (D-07).
 - The production app starts offline from an app-shell service worker. No API response or vault data is
   cached (PV-01).
 - The first-run and vault-unlock stage shows a small 3D key and link (#10). The scene is skippable, keeps
@@ -198,7 +202,7 @@ Run the full test suite with one command:
 npm test
 ```
 
-The suite runs **788 tests in 81 files**. It replays recorded provider traffic. It needs no network and
+The suite runs **833 tests in 83 files**. It replays recorded provider traffic. It needs no network and
 no key. It covers the vault, the providers, the core, the guard prompt, the budget, the app stores, the
 tool sandbox, the backend and the offline shell.
 

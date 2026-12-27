@@ -11,6 +11,7 @@ const PUBLIC_LINKS: ReadonlyArray<{ to: Route; label: string }> = [
   { to: "/providers", label: "Providers" },
   { to: "/marketplace", label: "Marketplace" },
   { to: "/requests", label: "Requests" },
+  { to: "/help", label: "Help" },
   { to: "/security", label: "Security" },
   { to: "/app/settings", label: "Settings" },
 ];
@@ -99,6 +100,7 @@ export function SiteFooter() {
         <Link to="/providers">Providers</Link>
         <Link to="/marketplace">Marketplace</Link>
         <Link to="/requests">Requests</Link>
+        <Link to="/help">Help</Link>
         <Link to="/security">Security</Link>
         <Link to="/app/settings">Settings</Link>
         <Link to="/app">App</Link>

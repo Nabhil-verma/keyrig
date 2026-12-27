@@ -3,14 +3,23 @@
  * accounts, roles, the marketplace and feature requests. Local mode stays
  * complete and works offline. The default is local mode.
  *
- * PR-01 and PR-05: a request to the backend carries only the four fields below.
+ * PR-01 and PR-05: a request to the backend carries only the five fields below.
  * The backend never receives a key, a chat, a prompt, cost data, usage data or
  * a streak. This module is the one place that builds a backend request.
  */
 import { redact, redactDeep } from "./redact";
 
 /** The only fields that a request to the backend can carry. */
-export const BACKEND_FIELDS = ["account", "publishedTools", "featureRequests", "votes"] as const;
+export const BACKEND_FIELDS = [
+  "account",
+  "publishedTools",
+  "featureRequests",
+  "bugReports",
+  "votes",
+] as const;
+
+/** D-07: the header that carries the captcha token. Keep in step with sites-preview/backend.mjs. */
+export const CAPTCHA_HEADER = "x-keyrig-captcha";
 
 /** B5: the header that carries the first-owner setup token. */
 export const FIRST_OWNER_SETUP_HEADER = "x-keyrig-setup-token";
@@ -27,7 +36,7 @@ export function holdsKey(text: string): boolean {
 /**
  * Build a request for the backend.
  *
- * The function keeps the four allowed fields and drops every other field. It
+ * The function keeps the five allowed fields and drops every other field. It
  * drops an allowed field too when that field holds a key-like string, so the
  * item is not sent. A key name inside an allowed field is masked (KS-03).
  */

@@ -61,7 +61,7 @@ The backend stays off until the site has a D1 database bound to the Worker as `D
 
 ## The optional backend
 
-`/api/backend/*` holds accounts, roles, the marketplace and feature requests (D-07). It is off until the
+`/api/backend/*` holds accounts, roles, the marketplace, feature requests and bug reports (D-07). It is off until the
 site has a `DB` binding: without one every call returns 503, so local mode and the hosted model do not
 depend on it.
 
@@ -77,12 +77,27 @@ depend on it.
 | `/api/backend/requests` | POST | signed in | One feature request. |
 | `/api/backend/request-votes` | POST | signed in | One vote on one feature request. |
 | `/api/backend/request-status` | POST | owner or admin | One request status and its reason. |
+| `/api/backend/bug-reports` | GET | anyone | The bug reports with their tags. The cleanup runs first. |
+| `/api/backend/bug-reports` | POST | signed in | One bug report. A captcha token is required. |
+| `/api/backend/bug-report-tag` | POST | owner or admin | One bug report tag and its reason. |
 | `/api/backend/votes` | POST | signed in | One vote on one tool. |
 | `/api/backend/roles` | GET | owner or admin | The account list and the role of each account. |
 | `/api/backend/roles` | POST | owner or admin | Change one role. |
 
 A mutation with a foreign `Origin` returns 403 with `origin_forbidden`. A request with no `Origin`
 header is a non-browser client, so the check allows it.
+
+A suggestion or a bug report needs a passed Cloudflare Turnstile captcha when it goes to the backend. A
+suggestion in local mode stays on the device and needs no captcha (D-07). The browser sends the token
+in the `x-keyrig-captcha` header. The Worker checks the token at the Turnstile siteverify route. A bad
+or missing token returns 403 with `captcha_refused`. A missing `TURNSTILE_SECRET_KEY` returns 503 with
+`captcha_not_set_up`, so the route never accepts a report without a captcha. The browser reads the
+public site key from `VITE_TURNSTILE_SITE_KEY` at build time.
+
+A bug report is tagged `open`, `approved`, `denied`, `completed` or `ignored`. Only an owner or an admin
+sets a tag. The cleanup removes a `completed` report at once, a `denied` report 3 days after the tag and
+an `ignored` report 30 days after the tag. An `approved` report stays until it gets `completed`. The
+cleanup runs on each bug report route call.
 
 The password row holds a PBKDF2-SHA-256 salt and hash with 100,000 iterations. Cloudflare Workers caps
 production PBKDF2 at 100,000 iterations, so do not raise this value. The device vault uses 600,000
@@ -106,7 +121,8 @@ Sign-in is limited to 5 failures in 15 minutes for one account name and 20 for o
 the same PBKDF2 work.
 
 The rows live in `backend_accounts`, `backend_sessions`, `backend_tools`, `backend_tool_data`,
-`backend_requests`, `backend_request_meta`, `backend_request_votes` and `backend_votes`. The Worker
+`backend_requests`, `backend_request_meta`, `backend_request_votes`, `backend_bug_reports` and
+`backend_votes`. The Worker
 creates the tables and their read indexes on the first call. A tool and its data, or a request and its
 metadata, are written in one batch, so a partial row cannot remain after a failed write. Expired sessions
 are removed when a new session is created. There is no key, chat, prompt, cost, usage or streak table

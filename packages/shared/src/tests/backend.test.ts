@@ -5,7 +5,7 @@ const OPENAI_KEY = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 const ACCOUNT = { username: "alice", role: "owner" };
 
 describe("PR-01 no key reaches the backend", () => {
-  it("keeps the four allowed fields and drops every other field", () => {
+  it("keeps the five allowed fields and drops every other field", () => {
     const request = backendRequest({
       account: ACCOUNT,
       apiKey: OPENAI_KEY,
@@ -77,11 +77,12 @@ describe("PR-05 the backend gets only data that the user sends on purpose", () =
     }
   });
 
-  it("sends the account, the published tools, the feature requests and the votes", () => {
+  it("sends the account, the published tools, the feature requests, the bug reports and the votes", () => {
     const input = {
       account: ACCOUNT,
       publishedTools: { name: "lint", risk: "read" },
       featureRequests: [{ title: "Add a cost export" }],
+      bugReports: [{ title: "The export button fails" }],
       votes: [{ toolId: "lint", up: true }],
       unrelated: "drop me",
     };
@@ -90,8 +91,22 @@ describe("PR-05 the backend gets only data that the user sends on purpose", () =
       account: input.account,
       publishedTools: input.publishedTools,
       featureRequests: input.featureRequests,
+      bugReports: input.bugReports,
       votes: input.votes,
     });
-    expect(BACKEND_FIELDS).toEqual(["account", "publishedTools", "featureRequests", "votes"]);
+    expect(BACKEND_FIELDS).toEqual([
+      "account",
+      "publishedTools",
+      "featureRequests",
+      "bugReports",
+      "votes",
+    ]);
+  });
+
+  it("drops a bug report that holds a key-like string (D-07)", () => {
+    const request = backendRequest({ bugReports: { title: `The key ${OPENAI_KEY} leaks` } });
+
+    expect(request.bugReports).toBeUndefined();
+    expect(JSON.stringify(request)).not.toContain(OPENAI_KEY);
   });
 });

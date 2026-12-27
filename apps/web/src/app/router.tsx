@@ -10,6 +10,7 @@ export type Route =
   | "/security"
   | "/marketplace"
   | "/requests"
+  | "/help"
   | "/app"
   | "/app/chat"
   | "/app/arena"
@@ -25,6 +26,7 @@ const KNOWN_PATHS: readonly string[] = [
   "/security",
   "/marketplace",
   "/requests",
+  "/help",
   "/app",
   "/app/chat",
   "/app/arena",

@@ -47,6 +47,11 @@ describe("P5-01 and P5-09 the Content-Security-Policy keeps the known hosts", ()
     expect(text).toContain("frame-src 'self' blob: https://accounts.google.com");
   });
 
+  it.each(sources)("allows the captcha script and frame in the %s (D-07)", (_name, text) => {
+    expect(text).toMatch(/script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+    expect(text).toMatch(/frame-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+  });
+
   it.each(sources)("uses no unsafe script source in the %s", (_name, text) => {
     expect(text).not.toContain("script-src 'self' 'unsafe-inline'");
     expect(text).not.toContain("unsafe-eval");

@@ -1,18 +1,20 @@
-import { FIRST_OWNER_SETUP_HEADER, backendRequest, bindFetch, holdsKey } from "@keyrig/shared";
+import { CAPTCHA_HEADER, FIRST_OWNER_SETUP_HEADER, backendRequest, bindFetch, holdsKey } from "@keyrig/shared";
 
 /**
  * D-07: the client of the optional backend.
  *
- * The backend holds accounts, roles, the marketplace and feature requests. It
- * never receives a key, a chat, a cost, usage data or a streak. Every request
- * body passes `backendRequest`, so the four allowed fields are the only fields
- * that leave this browser (PR-01, PR-05).
+ * The backend holds accounts, roles, the marketplace, feature requests and bug
+ * reports. It never receives a key, a chat, a cost, usage data or a streak.
+ * Every request body passes `backendRequest`, so the five allowed fields are
+ * the only fields that leave this browser (PR-01, PR-05).
  *
  * Local mode does not need this module.
  */
 
 export type BackendRole = "owner" | "admin" | "member" | "viewer";
 export type RequestStatus = "open" | "planned" | "done" | "declined";
+export const BUG_REPORT_TAGS = ["open", "approved", "denied", "completed", "ignored"] as const;
+export type BugReportTag = (typeof BUG_REPORT_TAGS)[number];
 
 export interface BackendAccount {
   username: string;
@@ -49,6 +51,16 @@ export interface FeatureRequestRow {
   statusReason: string;
   votes: number;
   voted: boolean;
+  createdAt: string;
+}
+
+export interface BugReportRow {
+  id: string;
+  username: string;
+  title: string;
+  detail: string;
+  tag: BugReportTag;
+  tagReason: string;
   createdAt: string;
 }
 
@@ -210,10 +222,12 @@ export function createBackendClient(
     listRequests: async (): Promise<FeatureRequestRow[]> =>
       (await call<{ featureRequests: FeatureRequestRow[] }>("/api/backend/requests")).featureRequests,
 
-    submitRequest: async (title: string, detail: string): Promise<{ id: string }> =>
-      (await post<{ featureRequest: { id: string } }>("/api/backend/requests", {
-        featureRequests: { title, detail },
-      })).featureRequest,
+    submitRequest: async (title: string, detail: string, captchaToken: string): Promise<{ id: string }> =>
+      (await post<{ featureRequest: { id: string } }>(
+        "/api/backend/requests",
+        { featureRequests: { title, detail } },
+        { [CAPTCHA_HEADER]: captchaToken },
+      )).featureRequest,
 
     voteRequest: async (requestId: string, up: boolean): Promise<void> => {
       await post<{ votes: { requestId: string; up: boolean } }>("/api/backend/request-votes", {
@@ -228,6 +242,22 @@ export function createBackendClient(
     ): Promise<void> => {
       await post<{ featureRequest: { id: string; status: string } }>("/api/backend/request-status", {
         featureRequests: { id: requestId, status, reason },
+      });
+    },
+
+    listBugReports: async (): Promise<BugReportRow[]> =>
+      (await call<{ bugReports: BugReportRow[] }>("/api/backend/bug-reports")).bugReports,
+
+    submitBugReport: async (title: string, detail: string, captchaToken: string): Promise<{ id: string }> =>
+      (await post<{ bugReport: { id: string } }>(
+        "/api/backend/bug-reports",
+        { bugReports: { title, detail } },
+        { [CAPTCHA_HEADER]: captchaToken },
+      )).bugReport,
+
+    setBugReportTag: async (reportId: string, tag: BugReportTag, reason: string): Promise<void> => {
+      await post<{ bugReport: { id: string; tag: string } }>("/api/backend/bug-report-tag", {
+        bugReports: { id: reportId, tag, reason },
       });
     },
   };

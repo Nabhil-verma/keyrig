@@ -3,25 +3,31 @@ import { d1Store } from "./backend.mjs";
 import { createSqliteD1 } from "./testSqliteD1.mjs";
 import {
   BACKEND_FIELDS,
+  CAPTCHA_HEADER,
   FIRST_OWNER_SETUP_HEADER,
   PBKDF2_ITERATIONS,
   resetSignInLimits,
   MAX_BODY_CHARS,
   accountProblem,
   backendRoute,
+  captchaProblem,
   envelopeProblem,
   findSecret,
   hashPassword,
   holdsKey,
   isForeignOrigin,
+  isReportExpired,
   roleProblem,
   routeWithStore,
   statusProblem,
+  tagProblem,
   toolProblem,
+  verifyCaptcha,
   verifyPassword,
 } from "./backend.mjs";
 
 const OPENAI_KEY = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+const GOOD_CAPTCHA = "good-captcha-token";
 
 /** The same shape as the D1 store, in memory, so a route test needs no database. */
 function memoryStore() {
@@ -29,6 +35,7 @@ function memoryStore() {
   const sessions = new Map();
   const tools = [];
   const requests = [];
+  const bugReports = [];
   const votes = new Map();
   const requestVotes = new Map();
   const signInFailures = new Map();
@@ -37,6 +44,7 @@ function memoryStore() {
     sessions,
     tools,
     requests,
+    bugReports,
     votes,
     requestVotes,
     async accountByName(username) {
@@ -120,6 +128,31 @@ function memoryStore() {
       requestVotes.set(`${username}|${requestId}`, { username, requestId, up, createdAt });
       return true;
     },
+    async createBugReport(row) {
+      bugReports.unshift({ ...row, tag: "open", tagReason: "", taggedAt: null });
+    },
+    async listBugReports(limit) {
+      return bugReports.slice(0, limit);
+    },
+    async setBugReportTag(id, tag, reason, taggedAt) {
+      const row = bugReports.find((item) => item.id === id);
+      if (row === undefined) {
+        return false;
+      }
+      if (row.tag !== tag) {
+        row.taggedAt = tag === "open" ? null : taggedAt;
+      }
+      row.tag = tag;
+      row.tagReason = reason;
+      return true;
+    },
+    async cleanupBugReports(now) {
+      for (let index = bugReports.length - 1; index >= 0; index -= 1) {
+        if (isReportExpired(bugReports[index], now)) {
+          bugReports.splice(index, 1);
+        }
+      }
+    },
     async readSignInFailure(key) {
       const row = signInFailures.get(key);
       return row === undefined ? null : { ...row };
@@ -178,10 +211,19 @@ function get(path, cookie) {
 const ENV = {
   BACKEND_SESSION_SALT: "test-session-secret-0123456789",
   FIRST_OWNER_TOKEN: "test-setup-token",
+  TURNSTILE_SECRET_KEY: "test-turnstile-secret-0123456789",
 };
 
 beforeEach(() => {
   resetSignInLimits();
+  // D-07: the tests never reach Cloudflare. A good token passes, every other token fails.
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+    const token = new URLSearchParams(String(init?.body ?? "")).get("response");
+    return new Response(JSON.stringify({ success: token === GOOD_CAPTCHA }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
 });
 
 function route(request, store) {
@@ -270,7 +312,13 @@ describe("PR-01 no key reaches the backend", () => {
 
     expect(refusal.code).toBe("field_not_allowed");
     expect(refusal.message).toContain("chats");
-    expect(BACKEND_FIELDS).toEqual(["account", "publishedTools", "featureRequests", "votes"]);
+    expect(BACKEND_FIELDS).toEqual([
+      "account",
+      "publishedTools",
+      "featureRequests",
+      "bugReports",
+      "votes",
+    ]);
   });
 
   it("refuses a published tool that holds a key", async () => {
@@ -337,12 +385,13 @@ describe("PR-05 the backend never receives chats, prompts, cost, usage or a stre
     }
   });
 
-  it("accepts the four fields that the user sends on purpose", () => {
+  it("accepts the five fields that the user sends on purpose", () => {
     expect(
       envelopeProblem({
         account: { username: "alice" },
         publishedTools: { name: "lint" },
         featureRequests: { title: "Add a cost export" },
+        bugReports: { title: "The export button fails" },
         votes: { toolId: "lint", up: true },
       }),
     ).toBeNull();
@@ -593,7 +642,12 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
     const { cookie } = await signedUp(store, "alice");
 
     const request = await route(
-      post("/api/backend/requests", { featureRequests: { title: "Add a cost export" } }, cookie),
+      post(
+        "/api/backend/requests",
+        { featureRequests: { title: "Add a cost export" } },
+        cookie,
+        { [CAPTCHA_HEADER]: GOOD_CAPTCHA },
+      ),
       store,
     );
     expect(request.status).toBe(201);
@@ -764,7 +818,12 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
     const viewer = await signedUp(store, "bob");
 
     const created = await route(
-      post("/api/backend/requests", { featureRequests: { title: "Add a cost export" } }, owner.cookie),
+      post(
+        "/api/backend/requests",
+        { featureRequests: { title: "Add a cost export" } },
+        owner.cookie,
+        { [CAPTCHA_HEADER]: GOOD_CAPTCHA },
+      ),
       store,
     );
     expect(created.status).toBe(201);
@@ -972,5 +1031,228 @@ describe("D-07 the optional backend holds accounts, roles, the marketplace and f
     const response = await route(request, store);
     expect(response.status).toBe(413);
     expect(pulled).toBeLessThan(totalChunks * chunk.length);
+  });
+});
+
+describe("D-07 a suggestion and a bug report need a passed captcha", () => {
+  it("D-07 refuses a suggestion with a bad captcha and accepts a good captcha", async () => {
+    const store = memoryStore();
+    const { cookie } = await signedUp(store, "alice");
+
+    const missing = await route(
+      post("/api/backend/requests", { featureRequests: { title: "Add a cost export" } }, cookie),
+      store,
+    );
+    expect(missing.status).toBe(403);
+    expect((await missing.json()).error.code).toBe("captcha_refused");
+    expect(store.requests).toHaveLength(0);
+
+    const bad = await route(
+      post("/api/backend/requests", { featureRequests: { title: "Add a cost export" } }, cookie, {
+        [CAPTCHA_HEADER]: "bad-captcha-token",
+      }),
+      store,
+    );
+    expect(bad.status).toBe(403);
+    expect((await bad.json()).error.code).toBe("captcha_refused");
+    expect(store.requests).toHaveLength(0);
+
+    const good = await route(
+      post("/api/backend/requests", { featureRequests: { title: "Add a cost export" } }, cookie, {
+        [CAPTCHA_HEADER]: GOOD_CAPTCHA,
+      }),
+      store,
+    );
+    expect(good.status).toBe(201);
+    expect(store.requests).toHaveLength(1);
+  });
+
+  it("D-07 refuses a bug report with a bad captcha and accepts a good captcha", async () => {
+    const store = memoryStore();
+    const { cookie } = await signedUp(store, "alice");
+
+    const bad = await route(
+      post("/api/backend/bug-reports", { bugReports: { title: "The export button fails" } }, cookie, {
+        [CAPTCHA_HEADER]: "bad-captcha-token",
+      }),
+      store,
+    );
+    expect(bad.status).toBe(403);
+    expect((await bad.json()).error.code).toBe("captcha_refused");
+    expect(store.bugReports).toHaveLength(0);
+
+    const good = await route(
+      post("/api/backend/bug-reports", { bugReports: { title: "The export button fails" } }, cookie, {
+        [CAPTCHA_HEADER]: GOOD_CAPTCHA,
+      }),
+      store,
+    );
+    expect(good.status).toBe(201);
+    expect(store.bugReports).toHaveLength(1);
+  });
+
+  it("D-07 refuses a submission when the captcha secret is missing", async () => {
+    const request = post(
+      "/api/backend/requests",
+      { featureRequests: { title: "Add a cost export" } },
+      undefined,
+      { [CAPTCHA_HEADER]: GOOD_CAPTCHA },
+    );
+    const response = await captchaProblem(request, { ...ENV, TURNSTILE_SECRET_KEY: "" });
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("captcha_not_set_up");
+  });
+
+  it("D-07 verifyCaptcha accepts only a true success answer", async () => {
+    const ok = await verifyCaptcha({
+      token: GOOD_CAPTCHA,
+      secret: ENV.TURNSTILE_SECRET_KEY,
+      fetchImpl: async () => new Response(JSON.stringify({ success: true }), { status: 200 }),
+    });
+    const refused = await verifyCaptcha({
+      token: "bad-captcha-token",
+      secret: ENV.TURNSTILE_SECRET_KEY,
+      fetchImpl: async () => new Response(JSON.stringify({ success: false }), { status: 200 }),
+    });
+    const down = await verifyCaptcha({
+      token: GOOD_CAPTCHA,
+      secret: ENV.TURNSTILE_SECRET_KEY,
+      fetchImpl: async () => {
+        throw new Error("offline");
+      },
+    });
+
+    expect(ok).toBe(true);
+    expect(refused).toBe(false);
+    expect(down).toBe(false);
+  });
+});
+
+describe("D-07 the bug reports and their review tags", () => {
+  async function postReport(store, cookie, title) {
+    return route(
+      post(
+        "/api/backend/bug-reports",
+        { bugReports: { title, detail: "It stops on step 2." } },
+        cookie,
+        { [CAPTCHA_HEADER]: GOOD_CAPTCHA },
+      ),
+      store,
+    );
+  }
+
+  it("D-07 stores a bug report with its tag and lets an owner review it", async () => {
+    const store = memoryStore();
+    const owner = await signedUp(store, "alice");
+    const created = await postReport(store, owner.cookie, "The export button fails");
+    expect(created.status).toBe(201);
+    const id = (await created.json()).bugReport.id;
+
+    const listed = await route(get("/api/backend/bug-reports"), store);
+    const rows = (await listed.json()).bugReports;
+    expect(rows[0].title).toBe("The export button fails");
+    expect(rows[0].username).toBe("alice");
+    expect(rows[0].tag).toBe("open");
+
+    const changed = await route(
+      post(
+        "/api/backend/bug-report-tag",
+        { bugReports: { id, tag: "approved", reason: "We can reproduce it." } },
+        owner.cookie,
+      ),
+      store,
+    );
+    expect(changed.status).toBe(200);
+
+    const after = await route(get("/api/backend/bug-reports"), store);
+    expect((await after.json()).bugReports[0]).toMatchObject({
+      id,
+      tag: "approved",
+      tagReason: "We can reproduce it.",
+    });
+  });
+
+  it("AC-04 a normal user cannot review a bug report", async () => {
+    const store = memoryStore();
+    const owner = await signedUp(store, "alice");
+    const member = await signedUp(store, "bob");
+    const created = await postReport(store, member.cookie, "The export button fails");
+    const id = (await created.json()).bugReport.id;
+
+    const refused = await route(
+      post(
+        "/api/backend/bug-report-tag",
+        { bugReports: { id, tag: "approved", reason: "Looks fine." } },
+        member.cookie,
+      ),
+      store,
+    );
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error.code).toBe("role_forbidden");
+    expect(store.bugReports[0].tag).toBe("open");
+
+    expect(await store.setRole("bob", "admin")).toBe(true);
+    const allowed = await route(
+      post(
+        "/api/backend/bug-report-tag",
+        { bugReports: { id, tag: "approved", reason: "Looks fine." } },
+        member.cookie,
+      ),
+      store,
+    );
+    expect(allowed.status).toBe(200);
+    expect(store.bugReports[0].tag).toBe("approved");
+    expect(owner.response.status).toBe(200);
+  });
+
+  it("D-07 removes a completed bug report and cleans an expired report on list", async () => {
+    const store = memoryStore();
+    const owner = await signedUp(store, "alice");
+    const completed = await postReport(store, owner.cookie, "One bug");
+    const denied = await postReport(store, owner.cookie, "Two bugs");
+    const completedId = (await completed.json()).bugReport.id;
+    const deniedId = (await denied.json()).bugReport.id;
+
+    const tagged = await route(
+      post(
+        "/api/backend/bug-report-tag",
+        { bugReports: { id: completedId, tag: "completed", reason: "Fixed." } },
+        owner.cookie,
+      ),
+      store,
+    );
+    expect(tagged.status).toBe(200);
+    expect(store.bugReports.some((row) => row.id === completedId)).toBe(false);
+
+    const row = store.bugReports.find((item) => item.id === deniedId);
+    row.tag = "denied";
+    row.taggedAt = Date.now() - 3 * 24 * 60 * 60_000 - 1;
+    const listed = await route(get("/api/backend/bug-reports"), store);
+    expect((await listed.json()).bugReports).toHaveLength(0);
+  });
+
+  it("D-07 refuses an unknown tag and an unknown report", async () => {
+    expect(tagProblem({ id: "r1", tag: "closed" })).toContain("bug report tag");
+    expect(tagProblem({ id: "r1", tag: "completed", reason: "Fixed." })).toBeNull();
+    const store = memoryStore();
+    const owner = await signedUp(store, "alice");
+    const response = await route(
+      post("/api/backend/bug-report-tag", { bugReports: { id: "missing", tag: "approved" } }, owner.cookie),
+      store,
+    );
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe("report_unknown");
+  });
+
+  it("D-07 applies each delete rule at the tag time", () => {
+    const day = 24 * 60 * 60_000;
+    expect(isReportExpired({ tag: "denied", taggedAt: 1_000 }, 1_000 + 3 * day - 1)).toBe(false);
+    expect(isReportExpired({ tag: "denied", taggedAt: 1_000 }, 1_000 + 3 * day)).toBe(true);
+    expect(isReportExpired({ tag: "ignored", taggedAt: 1_000 }, 1_000 + 30 * day - 1)).toBe(false);
+    expect(isReportExpired({ tag: "ignored", taggedAt: 1_000 }, 1_000 + 30 * day)).toBe(true);
+    expect(isReportExpired({ tag: "completed", taggedAt: 1_000 }, 1_000)).toBe(true);
+    expect(isReportExpired({ tag: "approved", taggedAt: 1_000 }, 1_000 + 365 * day)).toBe(false);
+    expect(isReportExpired({ tag: "open", taggedAt: null }, 1_000)).toBe(false);
   });
 });

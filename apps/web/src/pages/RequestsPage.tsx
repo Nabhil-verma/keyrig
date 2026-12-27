@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "../app/SiteChrome";
 import { Link } from "../app/router";
+import { Captcha } from "../components/Captcha";
 import { Icon } from "../components/ui/Icon";
 import {
   createBackendClient,
@@ -11,6 +12,7 @@ import {
   type RequestStatus,
 } from "../services/backendClient";
 import { browserStorage } from "../lib/browserStorage";
+import { captchaNeededFor } from "../lib/captchaRule";
 import {
   addLocalRequest,
   readLocalRequests,
@@ -54,6 +56,8 @@ export function RequestsPage() {
   const [me, setMe] = useState<BackendAccount | null>(null);
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaNonce, setCaptchaNonce] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -88,6 +92,13 @@ export function RequestsPage() {
     void load();
   }, [load]);
 
+  const needsCaptcha = captchaNeededFor(mode);
+
+  const resetCaptcha = (): void => {
+    setCaptchaToken("");
+    setCaptchaNonce((value) => value + 1);
+  };
+
   const submit = async (): Promise<void> => {
     setError(null);
     setNote(null);
@@ -103,18 +114,25 @@ export function RequestsPage() {
       }
       return;
     }
+    if (needsCaptcha && captchaToken.length === 0) {
+      setError("Complete the captcha, then send again.");
+      return;
+    }
+    const token = captchaToken;
     if (me === null) {
       setError("Sign in with the shared account in Settings, Profile to send a request.");
       return;
     }
     setBusy(true);
     try {
-      await client.submitRequest(title, detail);
+      await client.submitRequest(title, detail, token);
       setTitle("");
       setDetail("");
       setNote("The request is on the shared site.");
+      resetCaptcha();
       await load();
     } catch (caught) {
+      resetCaptcha();
       setError(messageOf(caught));
     } finally {
       setBusy(false);
@@ -247,11 +265,18 @@ export function RequestsPage() {
               onChange={(event) => setDetail(event.target.value)}
             />
           </div>
+          {needsCaptcha ? (
+            <div className="field">
+              <span className="field-label">Captcha</span>
+              <Captcha key={captchaNonce} onToken={setCaptchaToken} />
+              <p className="hint">Pass the captcha before you send the request.</p>
+            </div>
+          ) : null}
           <div className="btn-row">
             <button
               type="button"
               className="btn btn--primary btn--sm"
-              disabled={busy || title.trim().length < 3}
+              disabled={busy || title.trim().length < 3 || (needsCaptcha && captchaToken.length === 0)}
               onClick={() => void submit()}
             >
               <Icon name="send" size={12} />

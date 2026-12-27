@@ -16,7 +16,16 @@ import { readTextLimited } from "./body.mjs";
 import { COOKIE_MAX_AGE, issueSession, readCookie, readSession, safeEqual } from "./hosted.mjs";
 
 export const BACKEND_COOKIE = "keyrig_backend";
-export const BACKEND_FIELDS = Object.freeze(["account", "publishedTools", "featureRequests", "votes"]);
+export const BACKEND_FIELDS = Object.freeze([
+  "account",
+  "publishedTools",
+  "featureRequests",
+  "bugReports",
+  "votes",
+]);
+/** D-07: the captcha token header. Keep in step with packages/shared/src/backend.ts. */
+export const CAPTCHA_HEADER = "x-keyrig-captcha";
+export const CAPTCHA_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 export const MAX_BODY_CHARS = 20_000;
 export const MAX_ACCOUNT_NAME = 32;
 export const MIN_PASSWORD = 8;
@@ -34,6 +43,10 @@ export const MAX_STATUS_REASON = 400;
 export const PBKDF2_ITERATIONS = 100_000;
 export const TOOL_PERMISSIONS = Object.freeze(["none", "network", "files", "run-code"]);
 export const REQUEST_STATUSES = Object.freeze(["open", "planned", "done", "declined"]);
+export const BUG_REPORT_TAGS = Object.freeze(["open", "approved", "denied", "completed", "ignored"]);
+/** D-07: a denied bug report goes 3 days after its tag. One month is 30 days. */
+export const DENIED_REPORT_TTL_MS = 3 * 24 * 60 * 60_000;
+export const IGNORED_REPORT_TTL_MS = 30 * 24 * 60 * 60_000;
 export const RISK_LEVELS = Object.freeze(["read", "write", "destructive", "external-write"]);
 export const ROLE_IDS = Object.freeze(["owner", "admin", "member", "viewer"]);
 export const ROLE_RANK = Object.freeze({ owner: 3, admin: 2, member: 1, viewer: 0 });
@@ -283,14 +296,14 @@ export function toolProblem(tool) {
   return null;
 }
 
-/** The reason to refuse a feature request, or null. */
-export function requestProblem(item) {
+/** The shared title and detail rules of a request or a bug report, or null. */
+function textItemProblem(item, noun) {
   if (item === null || typeof item !== "object" || Array.isArray(item)) {
-    return "A feature request must be one object.";
+    return `A ${noun} must be one object.`;
   }
   const title = typeof item.title === "string" ? item.title.trim() : "";
   if (title.length === 0) {
-    return "Give the request a title.";
+    return `Give the ${noun} a title.`;
   }
   if (title.length > MAX_TITLE) {
     return `The title is longer than ${MAX_TITLE} characters.`;
@@ -302,6 +315,58 @@ export function requestProblem(item) {
     return `The detail is longer than ${MAX_DESCRIPTION} characters.`;
   }
   return null;
+}
+
+/** The reason to refuse a feature request, or null. */
+export function requestProblem(item) {
+  return textItemProblem(item, "request");
+}
+
+/** The reason to refuse a bug report, or null. */
+export function bugReportProblem(item) {
+  return textItemProblem(item, "bug report");
+}
+
+/** The reason to refuse a bug report tag change, or null. */
+export function tagProblem(item) {
+  if (item === null || typeof item !== "object" || Array.isArray(item)) {
+    return "A tag change names one bug report and one tag.";
+  }
+  if (typeof item.id !== "string" || item.id.length === 0) {
+    return "A tag change names one bug report.";
+  }
+  if (!BUG_REPORT_TAGS.includes(item.tag)) {
+    return `A bug report tag is one of ${BUG_REPORT_TAGS.join(", ")}.`;
+  }
+  if (item.reason !== undefined && typeof item.reason !== "string") {
+    return "The reason must be text.";
+  }
+  if (typeof item.reason === "string" && item.reason.length > MAX_STATUS_REASON) {
+    return `The reason is longer than ${MAX_STATUS_REASON} characters.`;
+  }
+  return null;
+}
+
+/**
+ * D-07: true when the cleanup removes the report at `now`. A completed report
+ * goes at once, a denied report after 3 days and an ignored report after 30 days.
+ * An approved report stays until it gets the tag "completed".
+ */
+export function isReportExpired(report, now) {
+  if (report.tag === "completed") {
+    return true;
+  }
+  const taggedAt = report.taggedAt ?? report.tagged_at;
+  if (typeof taggedAt !== "number" || !Number.isFinite(taggedAt)) {
+    return false;
+  }
+  if (report.tag === "denied") {
+    return now >= taggedAt + DENIED_REPORT_TTL_MS;
+  }
+  if (report.tag === "ignored") {
+    return now >= taggedAt + IGNORED_REPORT_TTL_MS;
+  }
+  return false;
 }
 
 /** The reason to refuse a request status change, or null. */
@@ -366,6 +431,34 @@ function toolRow(row) {
     tags: parse(row.tags, []),
     definition:
       typeof row.definition === "string" ? parse(row.definition, null) : (row.definition ?? null),
+  };
+}
+
+/** Map one stored feature request row to the shape that the app reads. */
+function requestRow(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    title: row.title,
+    detail: row.detail ?? "",
+    status: row.status ?? "open",
+    statusReason: row.status_reason ?? row.statusReason ?? "",
+    votes: Number(row.votes ?? 0),
+    voted: Boolean(row.voted),
+    createdAt: row.created_at ?? row.createdAt ?? null,
+  };
+}
+
+/** Map one stored bug report row to the shape that the app reads. */
+function reportRow(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    title: row.title,
+    detail: row.detail,
+    tag: row.tag ?? "open",
+    tagReason: row.tag_reason ?? row.tagReason ?? "",
+    createdAt: row.created_at ?? row.createdAt ?? null,
   };
 }
 
@@ -454,6 +547,56 @@ function json(status, body, headers = {}) {
 
 function problem(status, code, message, headers = {}) {
   return json(status, { error: { message, type: "keyrig_backend", code } }, headers);
+}
+
+/** D-07: check one Turnstile token with the Cloudflare siteverify route. */
+export async function verifyCaptcha({ token, secret, remoteIp, fetchImpl = fetch }) {
+  const form = new URLSearchParams({ secret, response: token });
+  if (typeof remoteIp === "string" && remoteIp.length > 0 && remoteIp !== "unknown") {
+    form.set("remoteip", remoteIp);
+  }
+  try {
+    const response = await fetchImpl(CAPTCHA_VERIFY_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form,
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const result = await response.json();
+    return result !== null && typeof result === "object" && result.success === true;
+  } catch {
+    return false;
+  }
+}
+
+/** D-07: a suggestion or a bug report needs a passed captcha. */
+export async function captchaProblem(request, env) {
+  const secret =
+    env !== undefined && env !== null && typeof env.TURNSTILE_SECRET_KEY === "string"
+      ? env.TURNSTILE_SECRET_KEY
+      : "";
+  if (secret.length < 16) {
+    return problem(
+      503,
+      "captcha_not_set_up",
+      "The captcha is not set up on this site. Ask the site owner to set the captcha secret.",
+    );
+  }
+  const token = (request.headers.get(CAPTCHA_HEADER) ?? "").trim();
+  if (token.length === 0 || token.length > 2048) {
+    return problem(403, "captcha_refused", "Complete the captcha, then send again.");
+  }
+  const passed = await verifyCaptcha({
+    token,
+    secret,
+    remoteIp: request.headers.get("cf-connecting-ip") ?? "",
+  });
+  if (!passed) {
+    return problem(403, "captcha_refused", "Complete the captcha, then send again.");
+  }
+  return null;
 }
 
 async function readBody(request) {
@@ -661,13 +804,7 @@ async function requestsRoute(request, env, store) {
   if (request.method === "GET") {
     const username = await signedIn(request, env, store);
     const rows = await store.listRequests(MAX_TOOL_ROWS, username);
-    return json(200, {
-      featureRequests: rows.map((row) => ({
-        ...row,
-        votes: Number(row.votes ?? 0),
-        voted: Boolean(row.voted),
-      })),
-    });
+    return json(200, { featureRequests: rows.map(requestRow) });
   }
   if (request.method !== "POST") {
     return problem(405, "method_not_allowed", "Use GET or POST for a feature request.", {
@@ -677,6 +814,10 @@ async function requestsRoute(request, env, store) {
   const username = await signedIn(request, env, store);
   if (username === null) {
     return problem(401, "backend_sign_in", SIGN_IN_FIRST);
+  }
+  const captcha = await captchaProblem(request, env);
+  if (captcha !== null) {
+    return captcha;
   }
   const read = await readBody(request);
   if (read.refusal) {
@@ -696,6 +837,83 @@ async function requestsRoute(request, env, store) {
   };
   await store.createRequest(row);
   return json(201, { featureRequest: { id: row.id, title: row.title, status: "open", votes: 0 } });
+}
+
+/** D-07: the bug reports. Cleanup runs before a read, so an expired row never shows. */
+async function bugReportsRoute(request, env, store) {
+  if (request.method === "GET") {
+    await store.cleanupBugReports(Date.now());
+    const rows = await store.listBugReports(MAX_TOOL_ROWS);
+    return json(200, { bugReports: rows.map(reportRow) });
+  }
+  if (request.method !== "POST") {
+    return problem(405, "method_not_allowed", "Use GET or POST for a bug report.", {
+      allow: "GET, POST",
+    });
+  }
+  const username = await signedIn(request, env, store);
+  if (username === null) {
+    return problem(401, "backend_sign_in", SIGN_IN_FIRST);
+  }
+  const captcha = await captchaProblem(request, env);
+  if (captcha !== null) {
+    return captcha;
+  }
+  const read = await readBody(request);
+  if (read.refusal) {
+    return read.refusal;
+  }
+  const item = read.body.bugReports ?? null;
+  const refusal = bugReportProblem(item);
+  if (refusal !== null) {
+    return problem(400, "report_invalid", refusal);
+  }
+  const row = {
+    id: crypto.randomUUID(),
+    username,
+    title: item.title.trim(),
+    detail: typeof item.detail === "string" ? item.detail.trim() : "",
+    createdAt: new Date().toISOString(),
+  };
+  await store.createBugReport(row);
+  return json(201, { bugReport: reportRow(row) });
+}
+
+/** AC-04: only an owner or an admin tags a bug report. */
+async function bugReportTagRoute(request, env, store) {
+  if (request.method !== "POST") {
+    return problem(405, "method_not_allowed", "Use POST for a bug report tag.", { allow: "POST" });
+  }
+  const username = await signedIn(request, env, store);
+  const actor = username === null ? null : await store.accountByName(username);
+  if (actor === null) {
+    return problem(401, "backend_sign_in", SIGN_IN_FIRST);
+  }
+  if (actor.role !== "owner" && actor.role !== "admin") {
+    return problem(403, "role_forbidden", "Your role cannot change a bug report tag.");
+  }
+  const read = await readBody(request);
+  if (read.refusal) {
+    return read.refusal;
+  }
+  const item = read.body.bugReports ?? null;
+  const refusal = tagProblem(item);
+  if (refusal !== null) {
+    return problem(400, "tag_invalid", refusal);
+  }
+  const now = Date.now();
+  const found = await store.setBugReportTag(
+    item.id,
+    item.tag,
+    typeof item.reason === "string" ? item.reason.trim() : "",
+    now,
+  );
+  if (!found) {
+    return problem(404, "report_unknown", "That bug report is not on this site.");
+  }
+  // D-07: a completed report goes at once. An expired denied or ignored report goes too.
+  await store.cleanupBugReports(now);
+  return json(200, { bugReport: { id: item.id, tag: item.tag } });
 }
 
 /** AC-04: only an owner or an admin sets a request status. */
@@ -885,6 +1103,10 @@ export async function routeWithStore(request, env, pathname, store) {
       return toolsRoute(request, env, store);
     case "/api/backend/requests":
       return requestsRoute(request, env, store);
+    case "/api/backend/bug-reports":
+      return bugReportsRoute(request, env, store);
+    case "/api/backend/bug-report-tag":
+      return bugReportTagRoute(request, env, store);
     case "/api/backend/request-status":
       return requestStatusRoute(request, env, store);
     case "/api/backend/request-votes":
@@ -907,6 +1129,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS backend_requests (id TEXT PRIMARY KEY, username TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS backend_request_meta (request_id TEXT PRIMARY KEY, status TEXT NOT NULL, status_reason TEXT NOT NULL, duplicate_of TEXT)",
   "CREATE TABLE IF NOT EXISTS backend_request_votes (username TEXT NOT NULL, request_id TEXT NOT NULL, up INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (username, request_id))",
+  "CREATE TABLE IF NOT EXISTS backend_bug_reports (id TEXT PRIMARY KEY, username TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, tag TEXT NOT NULL, tag_reason TEXT NOT NULL, tagged_at INTEGER, created_at TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS backend_votes (username TEXT NOT NULL, tool_id TEXT NOT NULL, up INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (username, tool_id))",
   "CREATE TABLE IF NOT EXISTS backend_sign_in (key TEXT PRIMARY KEY, count INTEGER NOT NULL, first_at INTEGER NOT NULL, locked_until INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS backend_accounts_created ON backend_accounts(created_at)",
@@ -914,6 +1137,8 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS backend_sessions_expires ON backend_sessions(expires)",
   "CREATE INDEX IF NOT EXISTS backend_tools_created ON backend_tools(created_at DESC)",
   "CREATE INDEX IF NOT EXISTS backend_requests_created ON backend_requests(created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS backend_bug_reports_created ON backend_bug_reports(created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS backend_bug_reports_tag ON backend_bug_reports(tag, tagged_at)",
   "CREATE INDEX IF NOT EXISTS backend_request_votes_request ON backend_request_votes(request_id, up)",
   "CREATE INDEX IF NOT EXISTS backend_votes_tool ON backend_votes(tool_id, up)",
 ];
@@ -1109,6 +1334,40 @@ export function d1Store(db) {
       );
       return true;
     },
+    createBugReport: async ({ id, username, title, detail, createdAt }) => {
+      await run(
+        "INSERT INTO backend_bug_reports (id, username, title, detail, tag, tag_reason, tagged_at, created_at) VALUES (?, ?, ?, ?, 'open', '', NULL, ?)",
+        id,
+        username,
+        title,
+        detail,
+        createdAt,
+      );
+    },
+    listBugReports: (limit) =>
+      all(
+        "SELECT id, username, title, detail, tag, tag_reason, tagged_at, created_at FROM backend_bug_reports ORDER BY created_at DESC LIMIT ?",
+        limit,
+      ),
+    // D-07: a new tag restarts its timer. A reason edit on the same tag keeps it.
+    setBugReportTag: (id, tag, reason, taggedAt) =>
+      first(
+        "UPDATE backend_bug_reports SET tag = ?, tag_reason = ?, tagged_at = CASE WHEN tag = ? THEN tagged_at WHEN ? = 'open' THEN NULL ELSE ? END WHERE id = ? RETURNING id",
+        tag,
+        reason,
+        tag,
+        tag,
+        taggedAt,
+        id,
+      ).then((row) => row !== null),
+    // D-07: remove a completed report at once, a denied report after 3 days and
+    // an ignored report after 30 days. An approved report stays.
+    cleanupBugReports: (now) =>
+      run(
+        "DELETE FROM backend_bug_reports WHERE tag = 'completed' OR (tag = 'denied' AND tagged_at IS NOT NULL AND tagged_at <= ?) OR (tag = 'ignored' AND tagged_at IS NOT NULL AND tagged_at <= ?)",
+        now - DENIED_REPORT_TTL_MS,
+        now - IGNORED_REPORT_TTL_MS,
+      ),
     setRequestVote: async ({ username, requestId, up, createdAt }) => {
       const row = await first("SELECT id FROM backend_requests WHERE id = ?", requestId);
       if (row === null) {

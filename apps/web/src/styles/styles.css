@@ -4072,6 +4072,16 @@ body::after {
   max-width: 520px;
 }
 
+.captcha-box {
+  min-height: 65px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.captcha-box iframe {
+  max-width: 100%;
+}
+
 @media (max-width: 720px) {
   .market-page,
   .requests-page {
